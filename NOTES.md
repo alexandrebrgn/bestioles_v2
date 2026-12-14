@@ -407,3 +407,100 @@ ___
 | 5 | idem 2, avec la variable à 12 **et** l'argument à 7 | `>>> Refuge (dev) : 7 places` | `>>> Refuge (dev) : 7 places` |
 
 13. De la plus forte à la plus faible : argument de ligne de commande > variable d'environnement > `application-dev.yaml` > `application.yaml`.
+
+### Approfondissement
+
+6. **Prédiction** : l'application ne démarre pas, `trente` n'est pas un nombre.
+
+    ```
+    ***************************
+    APPLICATION FAILED TO START
+    ***************************
+
+    Description:
+
+    Failed to bind properties under 'bestioles.refuge.capacite-max' to int:
+
+        Property: bestioles.refuge.capacite-max
+        Value: "trente"
+        Origin: class path resource [application.yaml] - 8:19
+        Reason: failed to convert java.lang.String to @jakarta.validation.constraints.Min @jakarta.validation.constraints.Max int (caused by java.lang.NumberFormatException: For input string: "trente")
+
+    Action:
+
+    Update your application's configuration
+    ```
+
+    Différence : ici `capacite-max` (nom de la clé dans le fichier), à l'étape 5 `capaciteMax` (nom du champ du record). L'erreur arrive à la conversion, avant la validation.
+
+15. **Prédiction** : `>>> Refuge (dev) : 5 places`.
+
+    ```
+    >>> Refuge (dev) : 5 places
+    ```
+
+    Une variable d'environnement peut aussi activer un profil.
+
+8. **Prédiction** : `adoptionService` → `emailNotifier`, `clock` ; `rappelService` → `smsNotifier` ; `alerteService` → les trois `Notifier`.
+
+    ```json
+    "adoptionService": ["emailNotifier", "clock"]
+    "rappelService": ["smsNotifier"]
+    "alerteService": ["consoleNotifier", "emailNotifier", "smsNotifier"]
+    ```
+
+9. `EmailNotifier` en `@Profile("!dev")`, `ConsoleNotifier` en `@Primary`.
+
+    En `dev` :
+
+    ```json
+    "adoptionService": ["consoleNotifier", "clock"]
+    "rappelService": ["smsNotifier"]
+    "alerteService": ["consoleNotifier", "smsNotifier"]
+    ```
+
+    Profil par défaut :
+
+    ```json
+    "adoptionService": ["emailNotifier", "clock"]
+    "rappelService": ["smsNotifier"]
+    "alerteService": ["emailNotifier", "smsNotifier"]
+    ```
+
+10. `emailNotifier` dépend de :
+
+    ```json
+    ["bestioles.refuge-org.sebsy.bestioles.config.RefugeProperties"]
+    ```
+
+11. **Prédiction** : l'application ne démarre pas, la variable n'existe pas.
+
+    Sans la variable :
+
+    ```
+    ***************************
+    APPLICATION FAILED TO START
+    ***************************
+
+    Description:
+
+    Binding to target org.sebsy.bestioles.config.RefugeProperties failed:
+
+        Property: bestioles.refuge.emailContact
+        Value: "${BESTIOLES_CONTACT_EMAIL}"
+        Origin: class path resource [application-prod.yaml] from bestioles-0.0.1-SNAPSHOT.jar - 3:20
+        Reason: must be a well-formed email address
+
+
+    Action:
+
+    Update your application's configuration
+    ```
+
+    Avec `BESTIOLES_CONTACT_EMAIL=accueil@refuge-bestioles.fr` :
+
+    ```
+    >>> Refuge des Bestioles : 30 places
+    ```
+
+    `/actuator/beans` répond `404`.
