@@ -547,3 +547,26 @@ ___
     2026-12-14T03:56:11.762+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema `bestioles`, now at version v2 (execution time 00:00.066s)
     2026-12-14T03:56:13.066+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.sebsy.bestioles.BestiolesApplication   : Started BestiolesApplication in 10.491 seconds (process running for 10.731)
     ```
+   
+**Des entités qui épousent les tables**
+
+
+7. Premier `./mvnw verify` : échec.
+
+    ```
+    [ERROR] Tests run: 2, Failures: 0, Errors: 1, Skipped: 0
+    [ERROR] BUILD FAILURE
+    ```
+
+    Cause : Docker Compose ne se lance pas pendant les tests (`spring.docker.compose.skip.in-tests` vaut `true` par défaut), donc pas de base. Corrigé avec `@SpringBootTest(properties = "spring.docker.compose.skip.in-tests=false")`.
+
+    ```
+    [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+    [INFO] BUILD SUCCESS
+    ```
+
+8. **Prédiction** : l'application ne démarre pas, la colonne `couleur` n'existe pas.
+
+    ```
+    Caused by: org.hibernate.tool.schema.spi.SchemaManagementException: Schema validation: missing column [couleur] in table [animal]
+    ```
