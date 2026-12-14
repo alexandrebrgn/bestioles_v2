@@ -196,6 +196,9 @@ la demande, ne déclenche rien. Vérifiez que votre IDE construit le projet avec
     `curl "localhost:8081/hello?name=Alexandre"` → `Bonjour, Alexandre !`
 
     Thread : `main` avec le jar, `restartedMain` à l'étape 5. DevTools n'est actif qu'avec `./mvnw spring-boot:run`, pas dans le jar.
+
+___
+
 ## TP 02
 
 1. `Notifier` et `EmailNotifier` créés dans `org.sebsy.bestioles.notif`.
@@ -241,3 +244,17 @@ la demande, ne déclenche rien. Vérifiez que votre IDE construit le projet avec
     ```
 
     `clock` dépend de `horlogeConfig` car c'est sa méthode `@Bean` qui crée l'horloge.
+
+**Deux `Notifier`, un seul constructeur**
+
+7. Spring cherche un bean par type : deux beans sont des `Notifier`, il ne sait pas lequel prendre. Il ne choisit pas au hasard pour éviter un comportement imprévisible.
+
+Mon bloc ajoute la remarque sur le flag `-parameters` (le nom du paramètre `notifier` ne correspond à aucun bean).
+
+11. **Prédiction** : `emailNotifier` et `clock`.
+
+    Liste réelle :
+
+    ```json
+    ["emailNotifier", "clock"]
+    ```
