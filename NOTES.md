@@ -570,3 +570,48 @@ ___
     ```
     Caused by: org.hibernate.tool.schema.spi.SchemaManagementException: Schema validation: missing column [couleur] in table [animal]
     ```
+
+### Approfondissement
+
+9. Premier lancement : port `32775` (`docker compose port mariadb 3306` → `0.0.0.0:32775`).
+    Second lancement : port `32776` (`0.0.0.0:32776`).
+
+    Le port change à chaque démarrage : il ne faut pas l'écrire dans `application.yaml`, Spring Boot le trouve tout seul avec Docker Compose.
+
+10. ```
+    version	description	checksum	installed_on	success
+    1	schema	798508587	2026-12-14 02:56:11	1
+    2	donnees	1985602614	2026-12-14 02:56:11	1
+    ```
+
+    Premier démarrage à 03:56:11 sur ma machine, `installed_on` dit 02:56:11 : le conteneur est en UTC, ma machine en heure de Paris (UTC+1).
+
+11. SQL émis par Hibernate :
+
+    ```
+    Hibernate: alter table if exists animal add column couleur varchar(50)
+    ```
+
+    ```
+    Field	Type	Null	Key	Default	Extra
+    id	int(11)	NO	PRI	NULL	auto_increment
+    name	varchar(50)	NO		NULL	
+    sex	varchar(1)	NO		NULL	
+    color	varchar(50)	YES		NULL	
+    species_id	int(11)	NO	MUL	NULL	
+    couleur	varchar(50)	YES		NULL	
+    id	name	color	couleur
+    1	Rex	Fauve	NULL
+    2	Mia	Noir	NULL
+    3	Caramel	Roux	NULL
+    ```
+
+    En production, l'application lirait la nouvelle colonne `couleur`, vide : toutes les couleurs sembleraient perdues. La base garde l'ancienne colonne `color` avec les vraies données, que plus personne ne lit.
+
+12. `age` passé en `String` dans `Person` :
+
+    ```
+    Schema validation: wrong column type encountered in column [age] in table [person]; found [int (Types#INTEGER)], but expecting [varchar(255) (Types#VARCHAR)]
+    ```
+
+    `validate` a comparé le type de la colonne en base (`int`) avec le type attendu par le champ Java (`varchar`).
