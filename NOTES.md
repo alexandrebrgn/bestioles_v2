@@ -196,3 +196,48 @@ la demande, ne déclenche rien. Vérifiez que votre IDE construit le projet avec
     `curl "localhost:8081/hello?name=Alexandre"` → `Bonjour, Alexandre !`
 
     Thread : `main` avec le jar, `restartedMain` à l'étape 5. DevTools n'est actif qu'avec `./mvnw spring-boot:run`, pas dans le jar.
+## TP 02
+
+1. `Notifier` et `EmailNotifier` créés dans `org.sebsy.bestioles.notif`.
+
+2. `AdoptionService` créé dans `org.sebsy.bestioles.service`.
+
+3. **Prédiction** : l'application ne démarre pas, car aucun bean `Clock` n'existe.
+
+    ```
+    ***************************
+    APPLICATION FAILED TO START
+    ***************************
+
+    Description:
+
+    Parameter 1 of constructor in org.sebsy.bestioles.service.AdoptionService required a bean of type 'java.time.Clock' that could not be found.
+
+
+    Action:
+
+    Consider defining a bean of type 'java.time.Clock' in your configuration.
+    ```
+
+    Le paramètre 1 est `clock` (le 2e paramètre du constructeur, on compte à partir de 0).
+
+4. `HorlogeConfig` créé dans `org.sebsy.bestioles.config`. L'application démarre :
+
+    ```
+    2026-12-14T02:46:03.605+01:00  INFO 30394 --- [bestioles] [  restartedMain] o.sebsy.bestioles.BestiolesApplication   : Started BestiolesApplication in 5.316 seconds (process running for 6.175)
+    ```
+
+6. `/actuator/beans` :
+
+    ```json
+    "adoptionService": {
+      "dependencies": ["emailNotifier", "clock"],
+      "type": "org.sebsy.bestioles.service.AdoptionService"
+    },
+    "clock": {
+      "dependencies": ["horlogeConfig"],
+      "type": "java.time.Clock$SystemClock"
+    }
+    ```
+
+    `clock` dépend de `horlogeConfig` car c'est sa méthode `@Bean` qui crée l'horloge.
