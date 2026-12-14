@@ -258,3 +258,93 @@ Mon bloc ajoute la remarque sur le flag `-parameters` (le nom du paramètre `not
     ```json
     ["emailNotifier", "clock"]
     ```
+
+### Approfondissement
+
+5. **Prédiction** : `01/01/2027`, car 23h30 UTC = 00h30 à Paris.
+
+    ```
+    [INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+    ```
+
+8. **Prédiction** : non, pas de jar.
+
+    ```
+    [ERROR] BestiolesApplicationTests.contextLoads » IllegalState Failed to load ApplicationContext
+    ```
+
+    `package` lance les tests avant de créer le jar : le test `contextLoads` démarre Spring, qui échoue à cause du conflit.
+
+9. `javap` montre `MethodParameters` avec `notifier` et `clock` : les noms sont déjà compilés. La piste `-parameters` n'explique pas l'erreur.
+
+12. **Prédiction** : `rappelService` → `smsNotifier`, `alerteService` → `emailNotifier`, `smsNotifier`.
+
+    ```json
+    "rappelService": ["smsNotifier"]
+    "alerteService": ["emailNotifier", "smsNotifier"]
+    ```
+
+14. **Prédiction** : l'application ne démarre pas, cycle entre `chenil` et `soigneur`.
+
+    ```
+    ***************************
+    APPLICATION FAILED TO START
+    ***************************
+
+    Description:
+
+    The dependencies of some of the beans in the application context form a cycle:
+
+    ┌─────┐
+    |  chenil defined in file [/home/homes/alexandre.b/Documents/supdevinci/java/bestioles_v2/target/classes/org/sebsy/bestioles/cycle/Chenil.class]
+    ↑     ↓
+    |  soigneur defined in file [/home/homes/alexandre.b/Documents/supdevinci/java/bestioles_v2/target/classes/org/sebsy/bestioles/cycle/Soigneur.class]
+    └─────┘
+
+
+    Action:
+
+    Relying upon circular references is discouraged and they are prohibited by default. Update your application to remove the dependency cycle between beans. As a last resort, it may be possible to break the cycle automatically by setting spring.main.allow-circular-references to true.
+    ```
+
+15. **Prédiction** : l'application démarre.
+
+    ```
+    Action:
+
+    Despite circular references being allowed, the dependency cycle between beans could not be broken. Update your application to remove the dependency cycle.
+    ```
+
+    Avec l'injection par constructeur, il faut `soigneur` pour créer `chenil` et `chenil` pour créer `soigneur` : aucun des deux ne peut être créé en premier.
+
+16. Troisième bean `Registre` qui contient la liste des pensionnaires.
+
+    ```json
+    "chenil": ["registre", "soigneur"]
+    "soigneur": ["registre"]
+    "registre": []
+    ```
+
+18. **Prédiction** : l'application ne démarre pas, aucun bean ne s'appelle `SmsNotifier`.
+
+    ```
+    ***************************
+    APPLICATION FAILED TO START
+    ***************************
+
+    Description:
+
+    Parameter 0 of constructor in org.sebsy.bestioles.service.RappelService required a bean of type 'org.sebsy.bestioles.notif.Notifier' that could not be found.
+
+    The injection point has the following annotations:
+    	- @org.springframework.beans.factory.annotation.Qualifier("SmsNotifier")
+
+    The following candidates were found but could not be injected:
+    	- User-defined bean
+    	- User-defined bean
+
+
+    Action:
+
+    Consider revisiting the entries above or defining a bean of type 'org.sebsy.bestioles.notif.Notifier' in your configuration.
+    ```
