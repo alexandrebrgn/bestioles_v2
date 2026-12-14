@@ -1,4 +1,4 @@
-## TP 1
+## TP 01
 
 **Générer le projet**
 
@@ -351,10 +351,9 @@ Mon bloc ajoute la remarque sur le flag `-parameters` (le nom du paramètre `not
 
 ___
 
-## TP 3
+## TP 03
 
 **Une configuration typée et validée**
-## TP 03
 
 1. 2 dépendances ajoutées :
     - `spring-boot-starter-validation` : pas de scope
@@ -504,3 +503,47 @@ ___
     ```
 
     `/actuator/beans` répond `404`.
+
+___
+
+## TP 04
+
+**La base, par Docker Compose et Flyway**
+
+1. 7 dépendances ajoutées :
+
+    | Dépendance | Scope | Case cochée |
+    | ---------- | ----- | ----------- |
+    | `spring-boot-starter-data-jpa` | aucun | Spring Data JPA |
+    | `spring-boot-starter-flyway` | aucun | Flyway Migration |
+    | `flyway-mysql` | aucun | Flyway Migration (avec MariaDB) |
+    | `spring-boot-docker-compose` | runtime | Docker Compose Support |
+    | `mariadb-java-client` | runtime | MariaDB Driver |
+    | `spring-boot-starter-data-jpa-test` | test | Spring Data JPA |
+    | `spring-boot-starter-flyway-test` | test | Flyway Migration |
+
+4. Colonnes qui acceptent `NULL` : `animal.color` et `person.age`.
+
+    Tables sans entité : `person_animals` et `person_role` (tables de jointure).
+
+5. **Prédiction** : oui, `validate` ne vérifie que les tables des entités, et il n'y en a aucune.
+
+    ```
+    2026-12-14T03:56:03.509+01:00  INFO 44675 --- [bestioles] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Network bestioles_v2_default  Creating
+    2026-12-14T03:56:03.539+01:00  INFO 44675 --- [bestioles] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Network bestioles_v2_default  Created
+    2026-12-14T03:56:03.540+01:00  INFO 44675 --- [bestioles] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container bestioles_v2-mariadb-1  Creating
+    2026-12-14T03:56:03.594+01:00  INFO 44675 --- [bestioles] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container bestioles_v2-mariadb-1  Created
+    2026-12-14T03:56:03.608+01:00  INFO 44675 --- [bestioles] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container bestioles_v2-mariadb-1  Starting
+    2026-12-14T03:56:03.729+01:00  INFO 44675 --- [bestioles] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container bestioles_v2-mariadb-1  Started
+    2026-12-14T03:56:03.730+01:00  INFO 44675 --- [bestioles] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container bestioles_v2-mariadb-1  Waiting
+    2026-12-14T03:56:04.232+01:00  INFO 44675 --- [bestioles] [utReader-stderr] o.s.boot.docker.compose.core.DockerCli   :  Container bestioles_v2-mariadb-1  Healthy
+    2026-12-14T03:56:11.542+01:00  INFO 44675 --- [bestioles] [  restartedMain] org.flywaydb.core.FlywayExecutor         : Database: jdbc:mariadb://127.0.0.1:32768/bestioles?user=bestioles&password=******** (MariaDB 12.3)
+    2026-12-14T03:56:11.575+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table `bestioles`.`flyway_schema_history` does not exist yet
+    2026-12-14T03:56:11.577+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbValidate     : Successfully validated 2 migrations (execution time 00:00.008s)
+    2026-12-14T03:56:11.586+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table `bestioles`.`flyway_schema_history` ...
+    2026-12-14T03:56:11.634+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbMigrate      : Current version of schema `bestioles`: << Empty Schema >>
+    2026-12-14T03:56:11.662+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbMigrate      : Migrating schema `bestioles` to version "1 - schema"
+    2026-12-14T03:56:11.746+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbMigrate      : Migrating schema `bestioles` to version "2 - donnees"
+    2026-12-14T03:56:11.762+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema `bestioles`, now at version v2 (execution time 00:00.066s)
+    2026-12-14T03:56:13.066+01:00  INFO 44675 --- [bestioles] [  restartedMain] o.sebsy.bestioles.BestiolesApplication   : Started BestiolesApplication in 10.491 seconds (process running for 10.731)
+    ```
