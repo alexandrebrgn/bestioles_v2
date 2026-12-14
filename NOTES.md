@@ -28,3 +28,171 @@
 - `spring-boot-starter-webmvc-test` :
     - Tests pour webmvc ajouté automatiquement
     - Scope test : utilisé quand on lance les tests
+
+3. Premier commit, du projet tel que généré :
+
+   ```bash
+   git init -b main
+   git remote add origin git@github.com:alexandrebrgn/bestioles_alexandre.git
+   git add .
+   git commit -m "Projet généré sur start.spring.io"
+   git push --set-upstream origin main
+   ```
+
+4. **Prédiction** : *le projet généré contient déjà un test. Que vérifie-t-il ? Notez-le, puis
+   lancez :*
+
+   ```bash
+   ./mvnw verify
+   ```
+
+   Le premier lancement télécharge Maven et les dépendances : quelques minutes. Collez la ligne
+   `Tests run:` du résumé et la ligne `BUILD …`.
+
+**Prédiction** : De ce que je vois il n'a l'air de rien tester, bien qu'il porte le bean `@Test`, le test `contextLoads` ne comporte rien.
+
+`./mvnw verify` :
+```bash
+[INFO] Scanning for projects...
+Downloading from nexus: https://nexus-aws.lumiplan.com/repository/maven-public/org/springframework/boot/spring-boot-starter-parent/4.2.0/spring-boot-starter-parent-4.2.0.pom
+[WARNING] GET request to https://nexus-aws.lumiplan.com/repository/maven-public/org/springframework/boot/spring-boot-starter-parent/4.2.0/spring-boot-starter-parent-4.2.0.pom failed (attempt 1 of 4) due to java.net.SocketException: Connection reset. Retrying immediately...
+[WARNING] GET request to https://nexus-aws.lumiplan.com/repository/maven-public/org/springframework/boot/spring-boot-starter-parent/4.2.0/spring-boot-starter-parent-4.2.0.pom failed (attempt 2 of 4) due to java.net.SocketException: Connection reset. Retrying immediately...
+[WARNING] GET request to https://nexus-aws.lumiplan.com/repository/maven-public/org/springframework/boot/spring-boot-starter-parent/4.2.0/spring-boot-starter-parent-4.2.0.pom failed (attempt 3 of 4) due to java.net.SocketException: Connection reset. Retrying immediately...
+[ERROR] [ERROR] Some problems were encountered while processing the POMs:
+[FATAL] Non-resolvable parent POM for org.sebsy:bestioles:0.0.1-SNAPSHOT: The following artifacts could not be resolved: org.springframework.boot:spring-boot-starter-parent:pom:4.2.0 (absent): Could not transfer artifact org.springframework.boot:spring-boot-starter-parent:pom:4.2.0 from/to nexus (https://nexus-aws.lumiplan.com/repository/maven-public/): Connection reset and 'parent.relativePath' points at no local POM @ line 5, column 10
+ @ 
+[ERROR] The build could not read 1 project -> [Help 1]
+[ERROR]   
+[ERROR]   The project org.sebsy:bestioles:0.0.1-SNAPSHOT (/home/homes/alexandre.b/Documents/supdevinci/java/bestioles/pom.xml) has 1 error
+[ERROR]     Non-resolvable parent POM for org.sebsy:bestioles:0.0.1-SNAPSHOT: The following artifacts could not be resolved: org.springframework.boot:spring-boot-starter-parent:pom:4.2.0 (absent): Could not transfer artifact org.springframework.boot:spring-boot-starter-parent:pom:4.2.0 from/to nexus (https://nexus-aws.lumiplan.com/repository/maven-public/): Connection reset and 'parent.relativePath' points at no local POM @ line 5, column 10 -> [Help 2]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/ProjectBuildingException
+[ERROR] [Help 2] http://cwiki.apache.org/confluence/display/MAVEN/UnresolvableModelException
+```
+
+Après recherches, c'est car le PC fait passer tous les projets spring (tous nos back sont en java spring) par un nexus de l'entreprise pour lequel il me faudrait le VPN mais je ne l'ai jamais encore configuré, donc je vais contourner le problème
+
+Du coup le test passe bien comme prévu car rien n'est testé
+
+```bash
+...
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+...
+[INFO] BUILD SUCCESS
+...
+```
+**Lancer, puis appeler**
+
+5. Lancez l'application :
+
+   ```bash
+    ./mvnw spring-boot:run
+   ```
+
+   *Collez la ligne `Started BestiolesApplication in …` du démarrage réussi.*
+
+   ```bash
+    Started BestiolesApplication in 1.049 seconds (process running for 1.246)
+    ```
+
+6. Dans un second terminal, appelez la sonde de santé et collez la réponse :
+
+   ```bash
+   curl localhost:8081/actuator/health
+   ```
+
+    ```bash
+    {"groups":["liveness","readiness"],"status":"UP"}
+    ```
+
+**Le premier endpoint**
+
+8. *Redémarrez. Pour chacun des trois appels, écrivez d'abord la réponse attendue, puis exécutez et
+   collez la réponse obtenue :*
+
+   ```bash
+   curl "localhost:8081/hello?name=Lea"
+   curl localhost:8081/hello
+   curl "localhost:8081/hello?name="
+   ```
+
+   Prédictions :
+    - Bonjour Lea !
+    - Bonjour monde !
+    - Bonjour monde !
+
+9. L'application a redémarré en une fraction de seconde sans que le processus Java s'arrête : seul le contexte Spring a été rechargé, alors que la JVM tournait déjà depuis environ 22 minutes.
+
+<details>
+<summary>Rien ne se passe après la recompilation</summary>
+
+*DevTools surveille le dossier `target/classes`. Un IDE qui compile ailleurs, ou qui ne compile qu'à
+la demande, ne déclenche rien. Vérifiez que votre IDE construit le projet avec Maven, ou utilisez
+`./mvnw compile`.*
+
+</details>
+
+10. **Prédiction** : *laissez `HelloController` où il est, et déplacez cette fois
+    `BestiolesApplication` dans un package `org.sebsy.bestioles.app`. Écrivez ce que va répondre
+    `curl -i localhost:8081/hello` (code HTTP compris), redémarrez, appelez, collez la ligne de
+    statut et le corps. Expliquez l'écart en une phrase, puis remettez la classe à sa place et
+    vérifiez que `./mvnw verify` repasse.*
+
+    Un code 404 NOT FOUND va être provoqué.
+
+### Approfondissement
+
+11.
+
+    1. Bloc qui explique pourquoi `DispatcherServletAutoConfiguration` a été appliquée (section `Positive matches`) :
+
+       ```
+          DispatcherServletAutoConfiguration matched:
+             - @ConditionalOnClass found required class 'org.springframework.web.servlet.DispatcherServlet' (OnClassCondition)
+             - found 'session' scope (OnWebApplicationCondition)
+       ```
+
+    2. `JacksonAutoConfiguration` a été déclenchée par la présence de la classe
+       `tools.jackson.databind.json.JsonMapper` :
+
+       ```
+          JacksonAutoConfiguration matched:
+             - @ConditionalOnClass found required class 'tools.jackson.databind.json.JsonMapper' (OnClassCondition)
+       ```
+
+    3. **Prédiction** : dans les `Negative matches`, car il n'y a pas de base de données.
+
+       **Résultat** : elle n'est nulle part dans le rapport. En Spring Boot 4, elle est dans le module `spring-boot-jdbc`, qui n'est pas dans le projet.
+
+12. **Prédiction** : non, DevTools n'est pas dans le jar.
+
+    - Taille du jar : 22 Mo
+    - Nombre de jars dans `BOOT-INF/lib/` : 42
+    - DevTools n'est pas dans la liste : prédiction correcte.
+
+    
+13. Lignes du manifeste :
+
+    ```
+    Main-Class: org.springframework.boot.loader.launch.JarLauncher
+    Start-Class: org.sebsy.bestioles.BestiolesApplication
+    ```
+
+    - `JarLauncher` : lancée en premier par `java -jar`, elle charge les jars de `BOOT-INF/lib/` puis appelle la `Start-Class`.
+    - `BestiolesApplication` : notre classe, son `main` démarre Spring.
+
+    Dossier `META-INF/` supprimé ensuite.
+
+14. Lancement du jar :
+
+    ```
+    2026-12-14T02:39:15.349+01:00  INFO 29093 --- [bestioles] [           main] o.sebsy.bestioles.BestiolesApplication   : Started BestiolesApplication in 6.665 seconds (process running for 7.836)
+    ```
+
+    `curl "localhost:8081/hello?name=Alexandre"` → `Bonjour, Alexandre !`
+
+    Thread : `main` avec le jar, `restartedMain` à l'étape 5. DevTools n'est actif qu'avec `./mvnw spring-boot:run`, pas dans le jar.
