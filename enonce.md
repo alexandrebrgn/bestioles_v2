@@ -1,4 +1,4 @@
-# TP 02 — Injection & conflits
+# TP 03 — Configuration typée
 
 > Module *Spring Boot · atelier 24h* · Séance 1 · Durée estimée : **1h** · Niveau : intermédiaire
 
@@ -6,195 +6,183 @@
 
 À l'issue de ce TP, vous êtes capable de :
 
-- injecter les dépendances d'un service par son constructeur, en champs `final`, sans `@Autowired` ;
-- déclarer par `@Bean` un bean d'une classe qui n'est pas à vous, ici une `Clock` ;
-- provoquer un conflit entre deux implémentations d'une même interface, lire l'erreur, puis le
-  lever.
-
-En approfondissement : tester un service sans démarrer Spring, lever le conflit de deux autres
-façons, puis provoquer une dépendance circulaire et la supprimer en changeant la conception.
+- regrouper des clés de configuration dans un record `@ConfigurationProperties` validé, et lire
+  l'erreur qui refuse le démarrage sur une valeur fausse ;
+- écrire un profil `dev` ; en approfondissement, un profil `prod` et un bean réservé au profil
+  `dev` ;
+- prévoir quelle source l'emporte quand une clé est définie à la fois dans un fichier, dans un
+  profil, dans une variable d'environnement et sur la ligne de commande, puis le vérifier.
 
 ## Contexte
 
-Le refuge prévient les adoptants par e-mail et rappelle les vaccins par SMS. Aucun serveur de
-messagerie ici : un `Notifier` écrit une ligne de journal. Vous partez de votre projet `bestioles`
-à la fin du TP 01 ; les classes créées ici resservent au TP 03, puis à la séance 2.
+Le refuge a un nom, une capacité et une adresse de contact, qui changent d'un environnement à
+l'autre ; le jar, lui, reste le même. Vous partez de votre projet à la fin du TP 02. La séance 2
+branchera ce projet sur MariaDB : il ne doit contenir aucune configuration de base de données.
 
 ## Prérequis
 
-- Le projet du TP 01 : `./mvnw verify` passe, `/hello` et `/actuator/health` répondent.
-- Le cours de la partie 3 : beans, stéréotypes, `@Bean`, injection par constructeur, conflits.
-- Le port : comme au TP 01, les commandes utilisent 8081. Sous `spring-boot:run`, il se passe par
-  `-Dspring-boot.run.arguments=--server.port=8081`.
+- Le projet du TP 02 : `./mvnw verify` passe, `/actuator/beans` est exposé.
+- Le cours de la partie 4 : `application.yaml`, `@ConfigurationProperties`, profils, ordre de
+  priorité des sources.
+- Port 8081 comme aux TP précédents. Sous `spring-boot:run`, le profil se passe par
+  `-Dspring-boot.run.profiles=dev`.
 
 ## Instructions
 
 Faites le socle d'abord. L'approfondissement est pour qui a fini ; une étape garde son numéro
 d'une section à l'autre.
 
-Vous continuez le `NOTES.md` du TP 01, sous un titre `## TP 02`. Même règle : **prédiction écrite
-avant d'exécuter**, sortie **copiée telle quelle**. Ce TP contient des pièges : c'est en exécutant
-que vous les verrez. Committez à la fin du socle, puis à la fin de l'approfondissement.
+Vous continuez `NOTES.md`, sous un titre `## TP 03`. Même règle : **prédiction écrite avant
+d'exécuter**, sortie **copiée telle quelle**. Ce TP contient des pièges : c'est en exécutant que vous
+les verrez. Committez à la fin du socle, puis à la fin de l'approfondissement.
 
 ### Socle
 
-**Un service injecté par son constructeur**
+**Une configuration typée et validée**
 
-1. Dans un package `org.sebsy.bestioles.notif`, créez l'interface `Notifier` et son unique méthode
-   `void send(String to, String message)`. À côté, `EmailNotifier` est un bean qui l'implémente :
-   il journalise `[e-mail] <destinataire> <- <message>` avec un `org.slf4j.Logger`.
-2. Dans `org.sebsy.bestioles.service`, créez `AdoptionService`. Il reçoit un `Notifier` et une
-   `java.time.Clock` par son unique constructeur, rangés dans des champs `final`. Sa méthode `LocalDate adopter(String animal, String email)` envoie à `email` le message
-   `Adoption de <animal> confirmée le <jj/mm/aaaa>` et renvoie la date. La date du jour se calcule
-   avec `LocalDate.now(clock)`, jamais `LocalDate.now()`.
-3. **Prédiction** : vous n'avez encore déclaré aucune `Clock`. Que se passe-t-il au démarrage ?
-   Écrivez-le, lancez `./mvnw spring-boot:run`, puis collez le bloc `APPLICATION FAILED TO START`
-   complet. Relevez le numéro du paramètre cité et dites à quoi il correspond dans votre
-   constructeur.
-4. Dans `org.sebsy.bestioles.config`, une classe `HorlogeConfig` déclare un bean `Clock` réglé sur
-   le fuseau `Europe/Paris`. Relancez : l'application démarre.
-6. Exposez l'endpoint Actuator qui décrit le contexte, en ajoutant à `application.yaml` :
+1. Ajoutez au projet la validation, comme le ferait Initializr : sur start.spring.io, reprenez les
+   réglages du TP 01, ajoutez la dépendance *Validation*, cliquez sur *Explore* et recopiez dans
+   votre `pom.xml` les dépendances qui vous manquent. Notez dans `NOTES.md` combien il y en a, et
+   leur `scope`.
+2. Ajoutez à `application.yaml` les clés du refuge, sous le préfixe `bestioles.refuge` :
 
    ```yaml
-   management:
-     endpoints:
-       web:
-         exposure:
-           include: health,beans
+   bestioles:
+     refuge:
+       nom: Refuge des Bestioles
+       capacite-max: 30
+       email-contact: contact@refuge-bestioles.fr
    ```
 
-   Redémarrez et ouvrez `http://localhost:8081/actuator/beans` dans un navigateur (Firefox met le
-   JSON en forme), ou passez la réponse de `curl` à `jq`. Collez les champs `dependencies` et `type`
-   des beans `adoptionService` et `clock`. Expliquez la dépendance de `clock`.
+3. Dans `org.sebsy.bestioles.config`, écrivez le record `RefugeProperties` lié à ce préfixe. Ses
+   contraintes : un nom non vide, une capacité entre 1 et 50, une adresse de contact non vide et
+   bien formée. Les records `@ConfigurationProperties` sont détectés par un scan que vous activez
+   sur la classe `BestiolesApplication`.
+4. Dans le même package, écrivez `AffichageRefuge`, un bean `ApplicationRunner` qui reçoit
+   `RefugeProperties` et affiche au démarrage, avec `System.out.println`, une ligne de la forme :
 
-**Deux `Notifier`, un seul constructeur**
+   ```text
+   >>> Refuge des Bestioles : 30 places
+   ```
 
-7. Ajoutez `SmsNotifier`, second bean qui implémente `Notifier` et écrit
-   `[SMS] <destinataire> <- <message>`. Vous reproduisez la page du cours « Deux `Notifier`, un
-   seul constructeur » : démarrez, puis collez le bloc d'erreur complet, sections `Description` et
-   `Action`. Expliquez en deux phrases pourquoi Spring ne choisit pas, et relevez ce que
-   votre bloc ajoute à celui de la page.
-10. Levez le conflit sans toucher à `AdoptionService` : l'e-mail devient le canal par défaut de
-    tout service qui ne précise rien. Redémarrez, et collez la ligne `Started …`.
-11. **Prédiction** : écrivez la liste des beans que `/actuator/beans` va afficher dans les
-    `dependencies` d'`adoptionService`. Redémarrez, puis collez la liste réelle.
-13. Lancez `./mvnw verify` (`BUILD SUCCESS`) et committez.
-
-### Approfondissement
-
-**Tester sans Spring**
-
-5. Écrivez `src/test/java/org/sebsy/bestioles/service/AdoptionServiceTest.java`, un test JUnit
-   **sans Spring** : il construit le service avec `new`, lui passe un `Notifier` qui enregistre les
-   messages reçus dans une liste, et une horloge figée par
-   `Clock.fixed(Instant.parse("2026-12-31T23:30:00Z"), ZoneId.of("Europe/Paris"))`. **Prédiction**
-   d'abord : quelle date figure dans le message ? Le test vérifie ensuite la date renvoyée et le
-   message exact. Lancez `./mvnw test` et collez la ligne `Tests run:` du résumé : deux tests.
+   Démarrez et collez la ligne obtenue.
+5. **Prédiction** : passez `capacite-max` à `0`. Écrivez ce qui va se passer, démarrez, collez le
+   bloc `APPLICATION FAILED TO START` complet. Le bloc donne une position sous la forme
+   `ligne:colonne` : dites à quoi elle correspond dans **votre** fichier. Remettez `30`.
 
 <details>
-<summary>Un Notifier qui enregistre, sans écrire de classe</summary>
+<summary>La langue du message</summary>
 
-`Notifier` n'a qu'une méthode abstraite : une lambda suffit pour l'implémenter. Elle peut ajouter
-`to` et `message` à une `List<String>` déclarée dans le test.
+La ligne `Reason:` d'une contrainte de validation suit la langue de la JVM. Ne la traduisez pas :
+collez ce que votre poste affiche.
 
 </details>
 
-**Le conflit, de plus près**
+**Un profil `dev`**
 
-8. Rétablissez provisoirement le conflit de l'étape 7, en annulant ce qui le lève à l'étape 10. **Prédiction** : `./mvnw package` produit-il encore un jar ? Lancez-le, puis
-   collez la ligne qui nomme ce qui a échoué. Expliquez pourquoi un projet qui compile ne se
-   package plus. Remettez ensuite votre solution.
-9. Le message d'erreur évoque une piste de compilation. Vérifiez-la sur votre propre classe compilée
-   avant de la suivre :
+7. Créez `src/main/resources/application-dev.yaml`. En `dev`, le refuge s'appelle `Refuge (dev)` et
+   compte 5 places, et le journal du package `org.sebsy` passe au niveau `DEBUG`. Déplacez dans ce
+   fichier le bloc `management` ajouté au TP 02 : `/actuator/beans` ne doit plus être exposé hors
+   de `dev`. Écrivez dans `NOTES.md` en une phrase pourquoi.
+
+**Une clé, plusieurs sources : qui gagne ?**
+
+12. Construisez le jar (`./mvnw package`). Recopiez ce tableau dans `NOTES.md` et remplissez la colonne
+    « Prédiction » **avant** de lancer quoi que ce soit, puis exécutez les lignes une à une et
+    remplissez la colonne « Obtenu » avec la ligne `>>>` affichée.
+
+    | # | Lancement | Prédiction | Obtenu |
+        | - | --------- | ---------- | ------ |
+    | 1 | `java -jar target/bestioles-0.0.1-SNAPSHOT.jar` | | |
+    | 2 | idem, `--spring.profiles.active=dev` | | |
+    | 3 | idem 2, avec la variable `BESTIOLES_REFUGE_CAPACITEMAX=12` | | |
+    | 4 | idem 2, `--bestioles.refuge.capacite-max=7` en plus | | |
+    | 5 | idem 2, avec la variable à 12 **et** l'argument à 7 | | |
+
+    Ajoutez `--server.port=8081` à chaque lancement si votre 8080 est pris. Sous bash, une variable
+    se pose en préfixe de la commande : `BESTIOLES_REFUGE_CAPACITEMAX=12 java -jar …`. Sous
+    PowerShell, elle se définit pour la session par `$env:BESTIOLES_REFUGE_CAPACITEMAX="12"` et se
+    retire par `Remove-Item Env:BESTIOLES_REFUGE_CAPACITEMAX` : retirez-la avant de passer à la
+    ligne suivante.
+13. Écrivez dans `NOTES.md` l'ordre de priorité que vos cinq résultats démontrent, de la source la
+    plus forte à la plus faible.
+14. Lancez `./mvnw verify` et committez. Vérifiez avec `git grep -n datasource` que le projet ne
+    contient aucune configuration de base de données.
+
+### Approfondissement
+
+**Une configuration typée, suite**
+
+6. **Prédiction** : passez `capacite-max` à `trente`. Écrivez ce qui va se passer, démarrez, collez le bloc. Comparez la ligne `Property:` de ce
+   bloc avec celle du bloc précédent et notez la différence. Remettez `30`.
+15. **Prédiction** : relancez le jar sans argument de profil, avec la variable
+    `SPRING_PROFILES_ACTIVE=dev`. Collez la ligne `>>>`, et dites ce que ce sixième lancement
+    ajoute à votre ordre de priorité.
+
+**Des beans et des secrets par profil**
+
+Les étapes 8 et 9 s'appuient sur `RappelService` et `AlerteService` (TP 02, étape 12, en
+approfondissement) : faites-la d'abord si elle vous manque.
+
+8. Dans `org.sebsy.bestioles.notif`, ajoutez `ConsoleNotifier`, un `Notifier` actif dans le seul
+   profil `dev`, qui écrit `<destinataire> ← <message>` sur la console. **Prédiction** : en `dev`,
+   quels beans figureront dans les `dependencies` d'`adoptionService`, de `rappelService` et
+   d'`alerteService` ? Démarrez en `dev`, relevez-les sur `/actuator/beans` et collez-les.
 
    ```bash
-   javap -v -cp target/classes org.sebsy.bestioles.service.AdoptionService
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev -Dspring-boot.run.arguments=--server.port=8081
    ```
 
-   Cherchez la section `MethodParameters` dans la sortie, et concluez dans `NOTES.md` : cette piste
-   explique-t-elle votre erreur ?
-
-**Les autres façons de lever le conflit**
-
-12. Deux nouveaux services lèvent le conflit chacun à sa façon, avec les mécanismes vus en cours.
-    Aucun ne dépend d'une classe concrète : tous reçoivent des `Notifier`.
-
-    | Service | Méthode | Canal attendu |
-        | ------- | ------- | ------------- |
-    | `RappelService` | `rappelerVaccin(String telephone, String animal)` | le SMS, quel que soit le canal par défaut |
-    | `AlerteService` | `alerter(String destinataire, String message)` | tous les canaux à la fois |
-
-    `rappelerVaccin` envoie `Rappel : vaccin de <animal> à prévoir`. `alerter` envoie le message tel
-    quel sur chaque canal. **Prédiction** : écrivez les `dependencies` que `/actuator/beans` va
-    afficher pour chacun des deux, redémarrez, puis collez les deux listes réelles.
-
-**Une dépendance circulaire**
-
-14. Dans un package `org.sebsy.bestioles.cycle`, créez deux beans qui se reçoivent l'un l'autre par
-    leur constructeur :
-
-    - `Chenil` : `List<String> pensionnaires()` renvoie une liste fixe de trois noms d'animaux ;
-      `String admettre(String animal)` délègue à `Soigneur.soigner(animal)` ;
-    - `Soigneur` : `String soigner(String animal)` renvoie `<animal> soigné` ;
-      `List<String> tourneeDeSoins()` renvoie `<nom> soigné` pour chaque pensionnaire du
-      `Chenil`.
-
-    **Prédiction**, puis démarrage. Collez le bloc d'erreur complet.
-15. **Prédiction** : le message cite une propriété en « dernier recours ». Écrivez ce que donnera
-    un lancement qui l'active, puis vérifiez :
+9. La règle du refuge : en `dev`, **aucun e-mail ne part**, ni pour une adoption, ni pour une
+   alerte. Hors `dev`, rien ne change par rapport au TP 02. Obtenez ce résultat sans modifier les
+   trois services. Collez les `dependencies` des trois services en `dev`, puis dans le profil par
+   défaut. Pour ce second relevé, `beans` n'est plus exposé : ajoutez au lancement l'argument
+   `--management.endpoints.web.exposure.include=beans`.
+10. `EmailNotifier` signe désormais ses messages avec l'adresse de contact du refuge : sa ligne de
+    journal devient `[e-mail de <adresse de contact>] <destinataire> <- <message>`. Relevez sur
+    `/actuator/beans` le nom du bean dont `emailNotifier` dépend maintenant.
+11. Créez `application-prod.yaml`. En production, l'adresse de contact n'est pas écrite dans le
+    dépôt : elle est lue dans la variable d'environnement `BESTIOLES_CONTACT_EMAIL`, par une
+    référence `${…}`. Construisez le jar (`./mvnw package`). **Prédiction** : que se passe-t-il au
+    lancement en `prod` si la variable n'est pas définie ? Vérifiez, collez la sortie :
 
     ```bash
-    ./mvnw spring-boot:run -Dspring-boot.run.arguments="--server.port=8081 --spring.main.allow-circular-references=true"
+    java -jar target/bestioles-0.0.1-SNAPSHOT.jar --server.port=8081 --spring.profiles.active=prod
     ```
 
-    Collez la section `Action` obtenue et expliquez-la avec ce que vous savez de l'ordre de création
-    des beans.
-16. Supprimez le cycle **par la conception** : ce dont les deux classes ont besoin en commun part
-    dans un troisième bean du même package. Ni `@Lazy`, ni setter, ni propriété. Redémarrez, puis
-    collez les `dependencies` de vos trois beans relevées sur `/actuator/beans`. Committez.
-17. Le package `cycle` est un exercice, pas du code de Bestioles. Retirez-le dans un commit à part :
+    Relancez avec la variable définie et collez la ligne `>>>`. Vérifiez que `/actuator/beans`
+    répond 404 dans ce profil.
 
-    ```bash
-    git rm -r src/main/java/org/sebsy/bestioles/cycle
-    git commit -m "Retrait de l'exercice du cycle"
-    ```
+    La variable se définit comme à l'étape 12, par exemple avec la valeur
+    `accueil@refuge-bestioles.fr`.
 
-**Le nom d'un bean, à la lettre**
-
-18. **Prédiction** : dans `RappelService` (étape 12), écrivez le nom du bean choisi avec une majuscule
-    initiale. Écrivez ce qui va se passer, démarrez, collez le bloc obtenu, puis remettez le nom
-    exact.
-
-L'approfondissement est fini quand `./mvnw verify` passe avec deux tests, que `/actuator/beans`
-montre `smsNotifier` seul pour `rappelService` et les deux `Notifier` pour `alerteService`, et que
-`git log --oneline` montre la résolution du cycle puis son retrait, dans deux commits distincts.
+L'approfondissement est fini quand, en `dev`, ni `adoptionService` ni `alerteService` ne dépendent
+d'`emailNotifier`, et que le profil `prod` refuse de démarrer sans `BESTIOLES_CONTACT_EMAIL`.
 
 ## Livrables
 
-Le dépôt Git du projet `bestioles/`, qui contient en plus du TP 01 :
+Le dépôt Git du projet `bestioles/`, qui contient en plus du TP 02 :
 
-- socle : `notif/Notifier.java`, `notif/EmailNotifier.java`, `notif/SmsNotifier.java` ;
-  `service/AdoptionService.java` ; `config/HorlogeConfig.java` ;
-- approfondissement : `src/test/java/.../service/AdoptionServiceTest.java` ;
-  `service/RappelService.java`, `service/AlerteService.java` ;
-- `NOTES.md`, section `## TP 02`, chaque fois avec la prédiction au-dessus de la sortie :
-    - socle : le bloc d'erreur sans `Clock` et le paramètre identifié (étape 3), le relevé de
-      `/actuator/beans` (étape 6), le bloc du conflit et son explication (étape 7), la ligne
-      `Started` (étape 10), la prédiction et la liste de l'étape 11 ;
-    - approfondissement : la prédiction de date et le résumé des tests (étape 5), la conclusion sur
-      la piste de compilation (étape 9), la ligne d'échec du package et son explication (étape 8),
-      les deux listes de l'étape 12, les deux blocs du cycle, l'explication de l'étape 15, le relevé
-      de l'étape 16 et le bloc de l'étape 18.
+- `config/RefugeProperties.java`, `config/AffichageRefuge.java`, et `notif/ConsoleNotifier.java`
+  si vous avez fait l'approfondissement ;
+- `application.yaml`, `application-dev.yaml`, et `application-prod.yaml` en approfondissement ;
+- `NOTES.md`, section `## TP 03` :
+    - socle : les dépendances ajoutées (étape 1), la ligne `>>>` (étape 4), le bloc d'échec et sa
+      position (étape 5), la phrase sur l'exposition de `beans` (étape 7), le tableau complet et
+      l'ordre de priorité (étapes 12 et 13) ;
+    - approfondissement : le bloc de l'étape 6 et la différence relevée, le sixième lancement
+      (étape 15), les relevés de `/actuator/beans` (étapes 8, 9 et 10), la prédiction et la sortie
+      du lancement `prod` (étape 11).
 
-**Terminé quand :** `./mvnw verify` se termine sur `BUILD SUCCESS` ; l'application démarre avec
-deux `Notifier` dans le contexte ; `/actuator/beans` montre `emailNotifier` et `clock` dans les
-`dependencies` d'`adoptionService`.
+**Terminé quand :** `./mvnw verify` se termine sur `BUILD SUCCESS` ; le démarrage échoue sur une
+capacité de 0 et le bloc d'erreur nomme la clé, la valeur et sa position ; les cinq lignes du
+tableau portent votre prédiction et la valeur obtenue, et l'ordre de priorité en découle.
 
 ## Pour aller plus loin
 
-- Ajoutez à `AdoptionService` une méthode annotée `@PostConstruct` qui journalise le fuseau de
-  l'horloge reçue. **Prédiction** : la ligne apparaît-elle avant ou après
-  `Tomcat started on port …` ? Vérifiez, puis retirez la méthode.
-- Un bean `@Scope("prototype")` injecté dans deux services singletons : **prédiction**, combien
-  d'instances du prototype existent après le démarrage ? Vérifiez sur Bestioles, relevez sur
-  `/actuator/beans` le `scope` de chacun, et comptez les appels à son constructeur.
+- Ajoutez le processeur d'annotations de configuration comme le génère Initializr (cochez
+  *Spring Configuration Processor* puis *Explore* : il ne s'ajoute pas comme une dépendance
+  ordinaire). Compilez, ouvrez `target/classes/META-INF/spring-configuration-metadata.json` et
+  relevez la valeur par défaut annoncée pour `bestioles.refuge.capacite-max`.
+- **Prédiction** : supprimez la ligne `capacite-max` de `application.yaml` et démarrez. La valeur
+  par défaut du point précédent explique-t-elle ce que vous obtenez ?

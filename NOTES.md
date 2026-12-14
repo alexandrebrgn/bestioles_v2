@@ -348,3 +348,62 @@ Mon bloc ajoute la remarque sur le flag `-parameters` (le nom du paramètre `not
 
     Consider revisiting the entries above or defining a bean of type 'org.sebsy.bestioles.notif.Notifier' in your configuration.
     ```
+
+___
+
+## TP 3
+
+**Une configuration typée et validée**
+## TP 03
+
+1. 2 dépendances ajoutées :
+    - `spring-boot-starter-validation` : pas de scope
+    - `spring-boot-starter-validation-test` : scope test
+
+4. Ligne affichée au démarrage :
+
+    ```
+    >>> Refuge des Bestioles : 30 places
+    ```
+
+5. **Prédiction** : l'application ne démarre pas, car la capacité doit être au moins 1.
+
+    ```
+    ***************************
+    APPLICATION FAILED TO START
+    ***************************
+
+    Description:
+
+    Binding to target org.sebsy.bestioles.config.RefugeProperties failed:
+
+        Property: bestioles.refuge.capaciteMax
+        Value: "0"
+        Origin: class path resource [application.yaml] - 14:19
+        Reason: must be greater than or equal to 1
+
+
+    Action:
+
+    Update your application's configuration
+    ```
+
+    `14:19` : ligne 14 de `application.yaml` (`capacite-max: 0`), colonne 19 = début de la valeur `0`.
+
+**Un profil `dev`**
+
+7. `/actuator/beans` montre toute la structure interne de l'application : il ne doit pas être visible en production.
+
+**Une clé, plusieurs sources : qui gagne ?**
+
+12.
+
+| # | Lancement | Prédiction | Obtenu |
+| - | --------- | ---------- | ------ |
+| 1 | `java -jar target/bestioles-0.0.1-SNAPSHOT.jar` | `>>> Refuge des Bestioles : 30 places` | `>>> Refuge des Bestioles : 30 places` |
+| 2 | idem, `--spring.profiles.active=dev` | `>>> Refuge (dev) : 5 places` | `>>> Refuge (dev) : 5 places` |
+| 3 | idem 2, avec la variable `BESTIOLES_REFUGE_CAPACITEMAX=12` | `>>> Refuge (dev) : 12 places` | `>>> Refuge (dev) : 12 places` |
+| 4 | idem 2, `--bestioles.refuge.capacite-max=7` en plus | `>>> Refuge (dev) : 7 places` | `>>> Refuge (dev) : 7 places` |
+| 5 | idem 2, avec la variable à 12 **et** l'argument à 7 | `>>> Refuge (dev) : 7 places` | `>>> Refuge (dev) : 7 places` |
+
+13. De la plus forte à la plus faible : argument de ligne de commande > variable d'environnement > `application-dev.yaml` > `application.yaml`.
