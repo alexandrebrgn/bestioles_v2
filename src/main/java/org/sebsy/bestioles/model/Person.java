@@ -1,10 +1,14 @@
 package org.sebsy.bestioles.model;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.ManyToMany;
 
 @Entity
 public class Person {
@@ -29,6 +33,9 @@ public class Person {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    @ManyToMany
+    private Set<Animal> animals = new HashSet<>();
 
     protected Person() {
     }

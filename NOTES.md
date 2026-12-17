@@ -636,6 +636,12 @@ ___
 | 11 | `nomCommunComme(C%)` | `[Species{id=1, commonName='Chat'}, Species{id=2, commonName='Chien'}]` | `select s1_0.id,s1_0.common_name,s1_0.latin_name from species s1_0 where s1_0.common_name like replace(?,'\\','\\\\')` |
 | 12 | `ageEntre(25, 40)` | `[Person{id=4, firstname='Sofia', lastname='Rossi'}, Person{id=3, firstname='Karim', lastname='Benali'}]` | `select p1_0.id,p1_0.active,p1_0.age,p1_0.firstname,p1_0.lastname,p1_0.login,p1_0.mdp from person p1_0 where p1_0.age between ? and ? order by p1_0.age` |
 | 13 | `nomCommencePar(Ca)` | `[Animal{id=3, name='Caramel'}]` | `select * from animal where name like concat(?, '%')` |
+| 14 | `findBySexAndSpeciesCommonNameAndColorIsNotNull(M, Chien)` | `[Animal{id=1, name='Rex'}]` | `select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 join species s1_0 on s1_0.id=a1_0.species_id where a1_0.sex=? and s1_0.common_name=? and a1_0.color is not null` |
+| 15 | `malesColoresDEspece(M, Chien)` | `[Animal{id=1, name='Rex'}]` | `select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 join species s1_0 on s1_0.id=a1_0.species_id where a1_0.sex=? and s1_0.common_name=? and a1_0.color is not null` |
+| 16 | `proprietairesDe(Mia)` | `[Person{id=2, firstname='Lea', lastname='Martin'}, Person{id=3, firstname='Karim', lastname='Benali'}]` | `select p1_0.id,p1_0.active,p1_0.age,p1_0.firstname,p1_0.lastname,p1_0.login,p1_0.mdp from person p1_0 where exists(select 1 from person_animals a1_0 where p1_0.id=a1_0.person_id and a1_0.animals_id=?)` |
+| 17 | `sansProprietaire()` | `[Animal{id=3, name='Caramel'}]` | `select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 where not exists(select p1_0.id from person p1_0 where exists(select 1 from person_animals a2_0 where p1_0.id=a2_0.person_id and a2_0.animals_id=a1_0.id))` |
+| 18 | `aUnProprietaire(Caramel)` | `false` | `select count(p1_0.id)>0 from person p1_0 where exists(select 1 from person_animals a1_0 where p1_0.id=a1_0.person_id and a1_0.animals_id=?)` |
+| 19 | `aUnProprietaire(Mia)` | `true` | `select count(p1_0.id)>0 from person p1_0 where exists(select 1 from person_animals a1_0 where p1_0.id=a1_0.person_id and a1_0.animals_id=?)` |
 
 4. **Prédiction** : I n'y aura pas de jointure mais plutot une simple recherche par id
 
@@ -665,3 +671,38 @@ ___
 
 ### Aprofondissement
 
+
+9. **Prédiction** : il cherchera lastName
+
+    ```
+    Caused by: org.springframework.data.core.PropertyReferenceException: No property 'lastName' found for type 'Person'; Did you mean 'lastname'
+    ```
+
+
+10.
+
+    ```
+    select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 join species s1_0 on s1_0.id=a1_0.species_id where a1_0.sex=? and s1_0.common_name=? and a1_0.color is not null
+    ```
+
+    `@Query` (ligne 15) :
+
+    ```
+    select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 join species s1_0 on s1_0.id=a1_0.species_id where a1_0.sex=? and s1_0.common_name=? and a1_0.color is not null
+    ```
+
+    Le SQL est identique, seul le code Java diffère. Je garde la `@Query` : le nom de méthode dérivée est trop long à lire.
+
+12. **Prédiction** : 1 animal sans propriétaire, Caramel.
+
+    Résultat : `[Animal{id=3, name='Caramel'}]`, `aUnProprietaire(Caramel) = false`, `aUnProprietaire(Mia) = true`.
+
+13. `member of` (étape 11) devient `where exists(select 1 from person_animals ... and a1_0.animals_id=?)`.
+
+    Animaux sans propriétaire :
+
+    ```
+    select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 where not exists(select p1_0.id from person p1_0 where exists(select 1 from person_animals a2_0 where p1_0.id=a2_0.person_id and a2_0.animals_id=a1_0.id))
+    ```
+
+    2 sous-requêtes imbriquées : la première lit `person`, la seconde (dedans) lit `person_animals`. `person` apparaît car l'association est portée par `Person.animals` : la requête JPQL part de `Person`.

@@ -20,4 +20,15 @@ public interface AnimalRepository extends JpaRepository<Animal, Integer> {
 
     @Query(value = "select * from animal where name like concat(:prefixe, '%')", nativeQuery = true)
     List<Animal> nomCommencePar(String prefixe);
+
+    List<Animal> findBySexAndSpeciesCommonNameAndColorIsNotNull(Sex sex, String commonName);
+
+    @Query("select a from Animal a where a.sex = :sex and a.species.commonName = :commonName and a.color is not null")
+    List<Animal> malesColoresDEspece(Sex sex, String commonName);
+
+    @Query("select a from Animal a where not exists (select p from Person p where a member of p.animals)")
+    List<Animal> sansProprietaire();
+
+    @Query("select count(p) > 0 from Person p where :animal member of p.animals")
+    boolean aUnProprietaire(Animal animal);
 }

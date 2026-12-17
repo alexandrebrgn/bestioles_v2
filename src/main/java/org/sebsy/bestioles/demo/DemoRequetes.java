@@ -2,6 +2,7 @@ package org.sebsy.bestioles.demo;
 
 import java.util.List;
 
+import org.sebsy.bestioles.model.Animal;
 import org.sebsy.bestioles.model.Sex;
 import org.sebsy.bestioles.model.Species;
 import org.sebsy.bestioles.repository.AnimalRepository;
@@ -46,5 +47,13 @@ class DemoRequetes implements ApplicationRunner {
         System.out.println(">>> nomCommunComme(C%) = " + speciesRepository.nomCommunComme("C%"));
         System.out.println(">>> ageEntre(25, 40) = " + personRepository.ageEntre(25, 40));
         System.out.println(">>> nomCommencePar(Ca) = " + animalRepository.nomCommencePar("Ca"));
+        System.out.println(">>> findBySexAndSpeciesCommonNameAndColorIsNotNull(M, Chien) = " + animalRepository.findBySexAndSpeciesCommonNameAndColorIsNotNull(Sex.M, "Chien"));
+        System.out.println(">>> malesColoresDEspece(M, Chien) = " + animalRepository.malesColoresDEspece(Sex.M, "Chien"));
+        Animal mia = animalRepository.findById(2).orElseThrow();
+        System.out.println(">>> proprietairesDe(Mia) = " + personRepository.proprietairesDe(mia));
+        System.out.println(">>> sansProprietaire() = " + animalRepository.sansProprietaire());
+        Animal caramel = animalRepository.findById(3).orElseThrow();
+        System.out.println(">>> aUnProprietaire(Caramel) = " + animalRepository.aUnProprietaire(caramel));
+        System.out.println(">>> aUnProprietaire(Mia) = " + animalRepository.aUnProprietaire(mia));
     }
 }
