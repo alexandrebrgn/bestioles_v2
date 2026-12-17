@@ -706,3 +706,27 @@ ___
     ```
 
     2 sous-requêtes imbriquées : la première lit `person`, la seconde (dedans) lit `person_animals`. `person` apparaît car l'association est portée par `Person.animals` : la requête JPQL part de `Person`.
+
+___
+
+## TP 06 
+
+
+| # | Appel | Requêtes prédites | Requêtes relevées | Résultat |
+| - | ----- | ----------------- | ----------------- | -------- |
+| 1 | `findByAgeLessThan(40, page 0, 2, tri prénom)` | 2 | 2 | `[Person{id=3, firstname='Karim', lastname='Benali'}, Person{id=2, firstname='Lea', lastname='Martin'}] pages=2 total=3` |
+| 2 | `findByAgeLessThan(60, page 0, 10)` | 2 | 1 | `[Person{id=1, firstname='Henri', lastname='Lamarque'}, Person{id=2, firstname='Lea', lastname='Martin'}, Person{id=3, firstname='Karim', lastname='Benali'}, Person{id=4, firstname='Sofia', lastname='Rossi'}] pages=1 total=4` |
+| 3 | `findAll(page 1, 2, tri nom)` | 2 | 2 | `[Animal{id=4, name='Nala'}, Animal{id=5, name='Oscar'}] pages=4 total=7` |
+| 4 | `findBySpeciesCommonName(Chat, page 0, 2)` | 1 | 1 | `[Animal{id=2, name='Mia'}, Animal{id=4, name='Nala'}] hasNext=true` |
+
+Étape 2 : une seule requête, pas de `count` : la page contient moins de 10 éléments, Spring en déduit le total sans compter.
+
+3. **Prédiction** : Nala et Oscar (ordre : Caramel, Mia, Nala, Oscar…), avec un `limit ?,?` (décalage, taille).
+
+5. Valeur liée au `limit` :
+    - 1 : `2`
+    - 2 : `10`
+    - 4 : `3`
+
+    Étape 4 : un `Slice` demande un élemen de plus que la taille de page (2 + 1 = 3) pour savoir s'il y a une page suivante.
+
