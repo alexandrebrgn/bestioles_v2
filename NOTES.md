@@ -730,3 +730,60 @@ ___
 
     Étape 4 : un `Slice` demande un élemen de plus que la taille de page (2 + 1 = 3) pour savoir s'il y a une page suivante.
 
+
+### Approfondissement
+
+7. Avec `NomComplet` (prénom, nom) :
+
+    ```
+    Hibernate: select p1_0.firstname,p1_0.lastname from person p1_0 where p1_0.active=true
+    ```
+
+    Seules les colonnes `firstname` et `lastname` sont lues.
+
+    **Prédiction** avec `getComplet()` : toutes les colonnes, car l'expression `@Value` a besoin de l'entité entière.
+
+    ```
+    Hibernate: select p1_0.id,p1_0.active,p1_0.age,p1_0.firstname,p1_0.lastname,p1_0.login,p1_0.mdp from person p1_0 where p1_0.active=true
+    ```
+
+8. ```
+    Hibernate: select s1_0.common_name,count(a1_0.id) from animal a1_0 join species s1_0 on s1_0.id=a1_0.species_id group by s1_0.common_name order by count(a1_0.id) desc
+    ParEspece[espece=Chat, nombre=3]
+    ParEspece[espece=Lapin, nombre=2]
+    ParEspece[espece=Chien, nombre=2]
+    ```
+
+    `count(a)` est devenu `count(a1_0.id)` : compter des animaux revient à compter leurs identifiants.
+
+9. Rien n'est sûr pour chien et lapin (2 chacun) : la BDD peut les renvoyer dans n'importe quel ordre. J'ajoute un deuxième tri, `order by count(a) desc, a.species.commonName` :
+
+    ```
+    ParEspece[espece=Chat, nombre=3]
+    ParEspece[espece=Chien, nombre=2]
+    ParEspece[espece=Lapin, nombre=2]
+    ```
+
+10. **Prédiction** : le SQL ne lie pas les colonnes de species, donc l'espèce n'est pas chargée : exception en lisant son nom.
+
+    ```
+    >>> étape 10 · findBySpeciesCommonName(Lapin)
+    Hibernate: select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 join species s1_0 on s1_0.id=a1_0.species_id where s1_0.common_name=?
+    org.hibernate.LazyInitializationException : Could not initialize proxy [org.sebsy.bestioles.model.Species#3] - no session
+    ```
+
+11. 1 requête :
+
+    ```
+    Hibernate: select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id,s1_0.id,s1_0.common_name,s1_0.latin_name from animal a1_0 join species s1_0 on s1_0.id=a1_0.species_id where a1_0.sex=?
+    Rex : Chien
+    Caramel : Lapin
+    Oscar : Chien
+    Tigrou : Chat
+    ```
+
+    La différence : les colonnes de `species` (`s1_0.id, s1_0.common_name, s1_0.latin_name`) sont dans le `select`, donc l'espèce est chargée.
+
+12. - Admin des personnes : `Page`, car il faut le total ("page 3 sur 12 "), que seule la `Page` donne avec son `count`.
+    - Fil mobile : `Slice`, il suffit de savoir s'il y a une suite, 1 seule requête (un élément de plus) sans `count`.
+    - Liste des espèces : `List`, il y en a peu et on les veut toutes.

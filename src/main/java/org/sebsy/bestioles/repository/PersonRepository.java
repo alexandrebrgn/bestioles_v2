@@ -15,7 +15,7 @@ public interface PersonRepository extends JpaRepository<Person, Integer> {
 
     List<Person> findByAgeGreaterThanEqual(int age);
 
-    List<Person> findByActiveTrue();
+    List<NomComplet> findByActiveTrue();
 
     Page<Person> findByAgeLessThan(int age, Pageable pageable);
 

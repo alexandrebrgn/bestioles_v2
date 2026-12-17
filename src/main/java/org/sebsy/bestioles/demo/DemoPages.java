@@ -2,6 +2,8 @@ package org.sebsy.bestioles.demo;
 
 import org.sebsy.bestioles.model.Animal;
 import org.sebsy.bestioles.model.Person;
+import org.sebsy.bestioles.model.Sex;
+import org.sebsy.bestioles.repository.NomComplet;
 import org.sebsy.bestioles.repository.AnimalRepository;
 import org.sebsy.bestioles.repository.PersonRepository;
 import org.springframework.boot.ApplicationArguments;
@@ -42,6 +44,28 @@ class DemoPages implements ApplicationRunner {
         System.out.println(">>> étape 4 · findBySpeciesCommonName(Chat, page 0, 2 par page)");
         Slice<Animal> slice = animalRepository.findBySpeciesCommonName("Chat", PageRequest.of(0, 2));
         System.out.println(slice.getContent() + " hasNext=" + slice.hasNext());
+
+        System.out.println(">>> étape 7 · findByActiveTrue()");
+        for (NomComplet n : personRepository.findByActiveTrue()) {
+            System.out.println(n.getFirstname() + " " + n.getLastname());
+        }
+
+        System.out.println(">>> étape 8 · compterParEspece()");
+        animalRepository.compterParEspece().forEach(System.out::println);
+
+        System.out.println(">>> étape 10 · findBySpeciesCommonName(Lapin)");
+        try {
+            for (Animal a : animalRepository.findBySpeciesCommonName("Lapin")) {
+                System.out.println(a.getName() + " : " + a.getSpecies().getCommonName());
+            }
+        } catch (Exception e) {
+            System.out.println(e.getClass().getName() + " : " + e.getMessage());
+        }
+
+        System.out.println(">>> étape 11 · findBySex(M)");
+        for (Animal a : animalRepository.findBySex(Sex.M)) {
+            System.out.println(a.getName() + " : " + a.getSpecies().getCommonName());
+        }
 
         System.out.println(">>> fin");
     }

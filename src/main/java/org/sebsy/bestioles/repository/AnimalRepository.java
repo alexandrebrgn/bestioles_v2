@@ -7,6 +7,7 @@ import org.sebsy.bestioles.model.Sex;
 import org.sebsy.bestioles.model.Species;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -21,6 +22,12 @@ public interface AnimalRepository extends JpaRepository<Animal, Integer> {
     List<Animal> findByColorIn(List<String> colors);
 
     long countBySex(Sex sex);
+
+    @EntityGraph(attributePaths = "species")
+    List<Animal> findBySex(Sex sex);
+
+    @Query("select new org.sebsy.bestioles.repository.ParEspece(a.species.commonName, count(a)) from Animal a group by a.species.commonName order by count(a) desc, a.species.commonName")
+    List<ParEspece> compterParEspece();
 
     @Query(value = "select * from animal where name like concat(:prefixe, '%')", nativeQuery = true)
     List<Animal> nomCommencePar(String prefixe);
