@@ -1,5 +1,7 @@
 package org.sebsy.bestioles.model;
 
+import java.time.LocalDate;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -27,6 +29,8 @@ public class Animal {
 
     @Column(length = 50)
     private String color;
+
+    private LocalDate vaccine;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "species_id")
@@ -56,6 +60,10 @@ public class Animal {
 
     public String getColor() {
         return color;
+    }
+
+    public LocalDate getVaccine() {
+        return vaccine;
     }
 
     public Species getSpecies() {

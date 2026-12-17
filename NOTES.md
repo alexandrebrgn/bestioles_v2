@@ -787,3 +787,50 @@ ___
 12. - Admin des personnes : `Page`, car il faut le total ("page 3 sur 12 "), que seule la `Page` donne avec son `count`.
     - Fil mobile : `Slice`, il suffit de savoir s'il y a une suite, 1 seule requête (un élément de plus) sans `count`.
     - Liste des espèces : `List`, il y en a peu et on les veut toutes.
+
+___
+
+## TP 07
+
+1. ```
+    animaux	personnes	adoptions
+    7	4	7
+    version	description	checksum	success
+    1	schema	798508587	1
+    2	donnees	1985602614	1
+    ```
+
+2. Lignes Flyway :
+
+    ```
+    2026-12-17T15:36:33.231+01:00  INFO 188317 --- [bestioles] [  restartedMain] org.flywaydb.core.FlywayExecutor         : Database: jdbc:mariadb://127.0.0.1:32781/bestioles?user=bestioles&password=******** (MariaDB 12.3)
+    2026-12-17T15:36:33.265+01:00  INFO 188317 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbValidate     : Successfully validated 3 migrations (execution time 00:00.010s)
+    2026-12-17T15:36:33.270+01:00  INFO 188317 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbMigrate      : Current version of schema `bestioles`: 2
+    2026-12-17T15:36:33.275+01:00  INFO 188317 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbMigrate      : Migrating schema `bestioles` to version "3 - vaccination"
+    2026-12-17T15:36:33.311+01:00  INFO 188317 --- [bestioles] [  restartedMain] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema `bestioles`, now at version v3 (execution time 00:00.018s)
+    ```
+
+    ```
+    animaux	personnes	adoptions
+    7	4	7
+    version	description	checksum	success
+    1	schema	798508587	1
+    2	donnees	1985602614	1
+    3	vaccination	-178203648	1
+    ```
+
+    - Changement : une ligne `3 vaccination` en plus dans `flyway_schema_history`, aucune donnée perdue (7, 4, 7).
+
+3. ```
+    Validate failed: Migrations have failed validation
+    Migration checksum mismatch for migration version 1
+    -> Applied to database : 798508587
+    -> Resolved locally    : 1812724636
+    Either revert the changes to the migration, or run repair to update the schema history.
+    ```
+
+    - **Prédiction** : Flyway refuse de démarrer, le checksum de `V1` ne correspond plus à celui enregistré.
+
+___
+
+## TP 08
