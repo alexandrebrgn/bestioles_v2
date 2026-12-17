@@ -565,7 +565,7 @@ ___
     [INFO] BUILD SUCCESS
     ```
 
-8. **Prédiction** : l'application ne démarre pas, la colonne `couleur` n'existe pas.
+8. **Prédiction** : l'application ne démarre pas, la colonne `couleur` n'existe pas en base car elle s'appelle color.
 
     ```
     Caused by: org.hibernate.tool.schema.spi.SchemaManagementException: Schema validation: missing column [couleur] in table [animal]
@@ -615,3 +615,53 @@ ___
     ```
 
     `validate` a comparé le type de la colonne en base (`int`) avec le type attendu par le champ Java (`varchar`).
+
+___
+
+## TP 05
+
+
+| # | Méthode et arguments | Résultat affiché | SQL relevé dans le journal |
+| - | -------------------- | ---------------- | -------------------------- |
+| 1 | `findFirstByCommonName(Chat)` | `Optional[Species{id=1, commonName='Chat'}]` | `select s1_0.id,s1_0.common_name,s1_0.latin_name from species s1_0 where s1_0.common_name=? limit ?` |
+| 2 | `findByLatinNameContainingIgnoreCase(LUPUS)` | `[Species{id=2, commonName='Chien'}]` | `select s1_0.id,s1_0.common_name,s1_0.latin_name from species s1_0 where upper(s1_0.latin_name) like upper(?) escape '\\'` |
+| 3 | `findByLastnameOrFirstname(Martin, Karim)` | `[Person{id=2, firstname='Lea', lastname='Martin'}, Person{id=3, firstname='Karim', lastname='Benali'}]` | `select p1_0.id,p1_0.active,p1_0.age,p1_0.firstname,p1_0.lastname,p1_0.login,p1_0.mdp from person p1_0 where p1_0.lastname=? or p1_0.firstname=?` |
+| 4 | `findByAgeGreaterThanEqual(30)` | `[Person{id=1, firstname='Henri', lastname='Lamarque'}, Person{id=3, firstname='Karim', lastname='Benali'}]` | `select p1_0.id,p1_0.active,p1_0.age,p1_0.firstname,p1_0.lastname,p1_0.login,p1_0.mdp from person p1_0 where p1_0.age>=?` |
+| 5 | `findByActiveTrue()` | `[Person{id=1, firstname='Henri', lastname='Lamarque'}, Person{id=2, firstname='Lea', lastname='Martin'}, Person{id=3, firstname='Karim', lastname='Benali'}, Person{id=4, firstname='Sofia', lastname='Rossi'}]` | `select p1_0.id,p1_0.active,p1_0.age,p1_0.firstname,p1_0.lastname,p1_0.login,p1_0.mdp from person p1_0 where p1_0.active=true` |
+| 6 | `findBySpecies(Chat)` | `[Animal{id=2, name='Mia'}, Animal{id=4, name='Nala'}, Animal{id=7, name='Tigrou'}]` | `select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 where a1_0.species_id=?` |
+| 7 | `findBySpeciesCommonName(Lapin)` | `[Animal{id=3, name='Caramel'}, Animal{id=6, name='Pomme'}]` | `select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 join species s1_0 on s1_0.id=a1_0.species_id where s1_0.common_name=?` |
+| 8 | `findByColorIn([Roux, Gris])` | `[Animal{id=3, name='Caramel'}, Animal{id=6, name='Pomme'}]` | `select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 where a1_0.color in (?,?)` |
+| 9 | `countBySex(F)` | `3` | `select count(a1_0.id) from animal a1_0 where a1_0.sex=?` |
+| 10 | `toutesTrieesParNom()` | `[Species{id=1, commonName='Chat'}, Species{id=2, commonName='Chien'}, Species{id=3, commonName='Lapin'}]` | `select s1_0.id,s1_0.common_name,s1_0.latin_name from species s1_0 order by s1_0.common_name` |
+| 11 | `nomCommunComme(C%)` | `[Species{id=1, commonName='Chat'}, Species{id=2, commonName='Chien'}]` | `select s1_0.id,s1_0.common_name,s1_0.latin_name from species s1_0 where s1_0.common_name like replace(?,'\\','\\\\')` |
+| 12 | `ageEntre(25, 40)` | `[Person{id=4, firstname='Sofia', lastname='Rossi'}, Person{id=3, firstname='Karim', lastname='Benali'}]` | `select p1_0.id,p1_0.active,p1_0.age,p1_0.firstname,p1_0.lastname,p1_0.login,p1_0.mdp from person p1_0 where p1_0.age between ? and ? order by p1_0.age` |
+| 13 | `nomCommencePar(Ca)` | `[Animal{id=3, name='Caramel'}]` | `select * from animal where name like concat(?, '%')` |
+
+4. **Prédiction** : I n'y aura pas de jointure mais plutot une simple recherche par id
+
+    ```
+    Hibernate: select a1_0.id,a1_0.color,a1_0.name,a1_0.sex,a1_0.species_id from animal a1_0 where a1_0.species_id=?
+    ```
+
+    C'était ça
+
+    Les `%` ne sont pas dans le SQL : Spring Data les ajoute à la valeur liée au `?` (`%LUPUS%`) au moment de l'exécution.
+
+7. **Prédiction** : avec `p.nom`, l'application ne démarre pas. Avec `nom` dans la requête native, elle démarre et l'erreur arrive à l'appel.
+
+    JPQL (au démarrage) :
+
+    ```
+    Caused by: org.hibernate.query.sqm.PathElementException: Could not resolve attribute 'nom' of 'org.sebsy.bestioles.model.Person'
+    ```
+
+    Native (à l'exécution, l'application avait démarré) :
+
+    ```
+    Caused by: java.sql.SQLSyntaxErrorException: (conn=5) Unknown column 'nom' in 'WHERE'
+    ```
+
+    Hibernate vérifie le JPQL au démarrage car il connaît les entités. Le SQL natif est envoyé tel quel à MariaDB : seule la base connaît ses colonnes, donc la faute ne se voit qu'à l'exécution.
+
+### Aprofondissement
+
