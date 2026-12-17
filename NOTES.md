@@ -928,3 +928,104 @@ ___
 | Un inconnu supprime une personne | `curl -X DELETE localhost:8081/api/persons/4` | `200`, puis `GET /api/persons/4` → `404` |
 | Une mauvaise saisie sort en 500 au lieu de 400 | `curl localhost:8081/api/persons/abc` | `500` `"message" : "Unexpected failure during request processing!"` |
 | L'API décrit tous ses champs, `login` compris | `curl localhost:8081/api/profile/persons` | `200` `"name" : "firstname" "name" : "lastname" "name" : "age" "name" : "login" "name" : "active"` |
+
+### Approfondissement
+
+9. **Prédiction** : `size` plafonné à 50.
+
+    ```json
+      "page" : {
+        "number" : 0,
+        "size" : 50,
+        "totalElements" : 4,
+        "totalPages" : 1
+      }
+    ```
+
+10. `@RepositoryRestResource(exported = false)` sur `RoleRepository` : `/api/roles` → `404`.
+
+11. ```
+    "findByAgeLessThan" : {
+      "href" : "http://localhost:8081/api/persons/search/findByAgeLessThan{?age,page,size,sort*}",
+    "majeurs" : {
+      "href" : "http://localhost:8081/api/persons/search/majeurs{?age}",
+    "proprietairesDe" : {
+      "href" : "http://localhost:8081/api/persons/search/proprietairesDe{?animal}",
+    "findByLastnameOrFirstname" : {
+      "href" : "http://localhost:8081/api/persons/search/findByLastnameOrFirstname{?lastname,firstname}",
+    "ageEntre" : {
+      "href" : "http://localhost:8081/api/persons/search/ageEntre{?min,max}",
+    ```
+
+    `majeurs?age=25` : Henri, Karim, Sofia.
+
+12. ```
+    HTTP/1.1 405 
+    Allow: HEAD,GET,OPTIONS,PUT,PATCH
+    Content-Length: 0
+    Date: Thu, 17 Dec 2026 14:55:02 GMT
+    ```
+
+    - `Allow` liste les méthodes encore permises sur une personne : `DELETE` n'y est plus.
+    - **Prédiction** : `404` sur `/api/persons/99`. Obtenu : `DELETE` → `405`, `GET` → `404`.
+    - Spring Data REST vérifie d'abord la méthode HTTP, avant de chercher la personne.
+
+13. **Prédiction** : l'animal complet, la projection est ignorée tant qu'elle n'est pas déclarée.
+
+    Avant (`?projection=resume` ignoré) :
+
+    ```json
+      "name" : "Rex",
+      "sex" : "M",
+      "color" : "Fauve",
+      "id" : 1,
+      "vaccine" : null
+    ```
+
+    Après `addProjection(AnimalResume.class)` :
+
+    ```json
+      "espece" : "Chien",
+      "name" : "Rex"
+    ```
+
+14. Avant, chaque animal de `/api/animaux` a `name`, `sex`, `color`, `id`, `vaccine`. Après, seulement `espece` et `name`.
+
+15. ```
+    HTTP/1.1 201 
+    Location: http://localhost:8081/api/animaux/8
+    ```
+
+    ```json
+      "name" : "Biscotte",
+      "sex" : "F",
+      "color" : null,
+      "id" : 8,
+      "vaccine" : null
+    ```
+
+16. `PATCH` : `200`, `"name" : "Oscar"`, `"color" : "Noir et blanc"`.
+
+    - **Prédiction** : le `PUT` met les autres champs à `null`, refus car `name` est obligatoire.
+    - `PUT` : `409` `"message" : "Could not commit changes!"`.
+    - Relu : Oscar a toujours `"color" : "Noir et blanc"`, le `PUT` refusé n'a rien changé.
+
+17. Avant : Mia, Nala. `POST` `text/uri-list` → `204`. Après : Mia, Caramel, Nala.
+
+18. ```
+    HTTP/1.1 500 
+    Content-Type: application/json
+    Connection: close
+
+    {
+      "message" : "Unexpected failure during request processing!"
+    }
+    ```
+
+    ```
+    2026-12-17T15:55:55.056+01:00  WARN 201629 --- [bestioles] [nio-8081-exec-3] .m.m.a.ExceptionHandlerExceptionResolver : Resolved [java.lang.IllegalArgumentException: Un animal a un nom]
+    ```
+
+    - `500` : rien n'associe `IllegalArgumentException` à un statut, Spring Data REST la traite comme une erreur interne.
+    - **Prédiction** : `PATCH` accepté, car `@HandleBeforeCreate` ne concerne que la création.
+    - Obtenu : `200`, et l'animal 1 a maintenant `"name" : ""`.

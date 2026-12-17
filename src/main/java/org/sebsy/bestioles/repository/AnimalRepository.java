@@ -5,6 +5,7 @@ import java.util.List;
 import org.sebsy.bestioles.model.Animal;
 import org.sebsy.bestioles.model.Sex;
 import org.sebsy.bestioles.model.Species;
+import org.sebsy.bestioles.rest.AnimalResume;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -13,7 +14,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 import org.springframework.data.rest.core.annotation.RestResource;
 
-@RepositoryRestResource(path = "animaux", collectionResourceRel = "animaux", itemResourceRel = "animal")
+@RepositoryRestResource(path = "animaux", collectionResourceRel = "animaux", itemResourceRel = "animal", excerptProjection = AnimalResume.class)
 public interface AnimalRepository extends JpaRepository<Animal, Integer> {
 
     List<Animal> findBySpecies(Species species);

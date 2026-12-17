@@ -14,6 +14,7 @@ public interface PersonRepository extends JpaRepository<Person, Integer> {
 
     List<Person> findByLastnameOrFirstname(String lastname, String firstname);
 
+    @RestResource(path = "majeurs", rel = "majeurs")
     List<Person> findByAgeGreaterThanEqual(int age);
 
     @RestResource(exported = false)
