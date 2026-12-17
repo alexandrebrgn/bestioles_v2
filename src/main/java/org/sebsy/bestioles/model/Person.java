@@ -3,6 +3,8 @@ package org.sebsy.bestioles.model;
 import java.util.HashSet;
 import java.util.Set;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -28,6 +30,7 @@ public class Person {
     @Column(nullable = false, length = 50, unique = true)
     private String login;
 
+    @JsonIgnore
     @Column(name = "mdp", nullable = false, length = 100)
     private String password;
 

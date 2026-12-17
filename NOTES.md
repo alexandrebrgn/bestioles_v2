@@ -834,3 +834,97 @@ ___
 ___
 
 ## TP 08
+
+2. `curl localhost:8081/` :
+
+    ```json
+    {
+      "_links" : {
+        "roles" : {
+          "href" : "http://localhost:8081/roles{?page,size,sort*}",
+          "templated" : true
+        },
+        "animals" : {
+          "href" : "http://localhost:8081/animals{?page,size,sort*}",
+          "templated" : true
+        },
+        "species" : {
+          "href" : "http://localhost:8081/species{?page,size,sort*}",
+          "templated" : true
+        },
+        "persons" : {
+          "href" : "http://localhost:8081/persons{?page,size,sort*}",
+          "templated" : true
+        },
+        "profile" : {
+          "href" : "http://localhost:8081/profile"
+        }
+      }
+    }
+    ```
+
+    `curl localhost:8081/persons/3` :
+
+    ```json
+    {
+      "_links" : {
+        "self" : {
+          "href" : "http://localhost:8081/persons/3"
+        },
+        "person" : {
+          "href" : "http://localhost:8081/persons/3"
+        },
+        "animals" : {
+          "href" : "http://localhost:8081/persons/3/animals"
+        }
+      },
+      "firstname" : "Karim",
+      "lastname" : "Benali",
+      "age" : 35,
+      "login" : "kbenali",
+      "active" : true
+    }
+    ```
+
+    - **Prédiction** : `/species`, `/animals`, `/persons`, `/roles` (un par repository).
+    - Champs en trop : `login` et `active`. `mdp` ne sort pas, car `Person` n'a pas de getter pour ce champ.
+
+5. - `/api/animaux` → `500`, `"message":"Ambiguous search mapping detected; Both ... findBySpeciesCommonName(java.lang.String,org.springframework.data.domain.Pageable) and ... findBySpeciesCommonName(java.lang.String) are mapped to /findBySpeciesCommonName"` : deux méthodes de même nom (TP 06), corrigé avec `@RestResource(path = "findBySpeciesCommonNameParTranche")` sur la version `Slice`.
+    - `/api/animaux/search/compterParEspece` → `500`, `"message":"Couldn't find PersistentEntity for type class org.sebsy.bestioles.repository.ParEspece"` et `/api/persons/search/findByActiveTrue` → `500`, `"message":"Couldn't find PersistentEntity for type class jdk.proxy4.$Proxy191"` : Spring Data REST ne sait rendre que des entités, retirées de l'API avec `@RestResource(exported = false)`.
+    - Aucune recherche ne modifie les données : rien retiré pour cette raison.
+
+6. `@JsonIgnore` (`com.fasterxml.jackson.annotation`) sur `password`.
+
+    ```json
+    {
+      "_links" : {
+        "self" : {
+          "href" : "http://localhost:8081/api/persons/3"
+        },
+        "person" : {
+          "href" : "http://localhost:8081/api/persons/3"
+        },
+        "animals" : {
+          "href" : "http://localhost:8081/api/persons/3/animals"
+        }
+      },
+      "firstname" : "Karim",
+      "lastname" : "Benali",
+      "age" : 35,
+      "login" : "kbenali",
+      "active" : true
+    }
+    ```
+
+    - Changement : les liens passent sous `/api`. Le mot de passe n'apparaissait déjà pas.
+
+### Ce qui fuit encore
+
+| Ce qui fuit ou manque | Requête | Statut et extrait |
+| --------------------- | ------- | ----------------- |
+| Le `login` est visible | `curl localhost:8081/api/persons/3` | `200` `"login" : "kbenali",` |
+| L'écriture est ouverte à tous | `curl -X POST -H "Content-Type: application/json" -d '{"commonName":"Furet","latinName":"Mustela furo"}' localhost:8081/api/species` | `201` `"commonName" : "Furet",` |
+| Un inconnu change le login et désactive un compte | `curl -X PATCH -H "Content-Type: application/json" -d '{"login":"pirate","active":false}' localhost:8081/api/persons/2` | `200` `"login" : "pirate",` `"active" : false` |
+| Un inconnu supprime une personne | `curl -X DELETE localhost:8081/api/persons/4` | `200`, puis `GET /api/persons/4` → `404` |
+| Une mauvaise saisie sort en 500 au lieu de 400 | `curl localhost:8081/api/persons/abc` | `500` `"message" : "Unexpected failure during request processing!"` |
+| L'API décrit tous ses champs, `login` compris | `curl localhost:8081/api/profile/persons` | `200` `"name" : "firstname" "name" : "lastname" "name" : "age" "name" : "login" "name" : "active"` |
