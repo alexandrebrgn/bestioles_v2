@@ -1,193 +1,203 @@
-# TP 04 — Mapper l'existant
+# TP 09 — Une API CRUD
 
-> Module *Spring Boot · atelier 24h* · Séance 2 · Durée estimée : **1h** · Niveau : intermédiaire
+> Module *Spring Boot · atelier 24h* · Séance 3 · Durée estimée : **1h40** · Niveau : intermédiaire
 
 ## Objectifs d'apprentissage
 
 À l'issue de ce TP, vous êtes capable de :
 
-- brancher Bestioles sur MariaDB 12.3 démarrée par Docker Compose, schéma et données posés par
-  Flyway ;
-- écrire les entités `Species`, `Animal`, `Person` et `Role` jusqu'à ce que `ddl-auto: validate`
-  accepte de démarrer ;
-- provoquer un refus de `validate` sur une colonne mal mappée, et lire le message.
+- exposer les cinq opérations sur les animaux, chacune avec son code de statut : `200`, `201`
+  avec `Location`, `204`, `404` ;
+- échanger des records avec le client, sans aucune entité dans une signature de contrôleur ;
+- rejouer le `PUT` naïf du cours, mesurer ce qu'il écrit en base, puis le corriger de sorte que
+  rien ne soit effacé par accident (approfondissement).
 
 ## Contexte
 
-Le refuge n'a pas attendu Spring pour avoir une base : six tables, exportées en décembre 2025.
-Flyway pose ce schéma (`V1`) et ses données (`V2`) ; vos entités s'y conforment, pas l'inverse.
-Vous partez de votre projet à la fin du TP 03.
+La liste « Ce qui fuit encore » de votre TP 08 est le cahier des charges de ce TP et du suivant : vous
+écrivez maintenant l'API vous-même, avec des objets d'échange choisis. Le format des erreurs vient au
+TP 10 ; ici, chaque opération rend le bon code.
 
 ## Prérequis
 
-- Le projet du TP 03 : `./mvnw verify` passe, et le projet ne contient aucune
-  configuration de base de données.
-- Docker démarré : `docker run --rm hello-world` répond. Vous n'avez pas à installer MariaDB, ni à
-  libérer le port 3306 : le conteneur publie la base sur un port choisi au hasard.
-  Docker absent de votre poste, ou une commande `docker` qui échoue : voir `ANNEXE-DOCKER.md`,
-  jointe à l'archive de ce TP (installation, réglages, messages d'erreur courants).
-- Le cours de la partie 1 : `ddl-auto`, Flyway, `@Entity`, `@ManyToMany`.
-- Les deux migrations fournies dans l'archive de ce TP, sous
-  `starter/src/main/resources/db/migration/` : `V1__schema.sql` et `V2__donnees.sql`.
-- Port 8081 comme aux TP précédents, si votre 8080 est pris.
+- Le projet du TP 08 : `./mvnw verify` passe.
+- `curl` dans un terminal. Sous PowerShell, `curl.exe`, et les corps JSON dans un fichier envoyé
+  par `-d @fichier.json` (ou Git Bash).
+- Le rappel HTTP de la séance 3, et le cours de la partie « Une API REST » : verbes et
+  codes, `@RestController`, `ResponseEntity`, DTO en records, service transactionnel.
 
 ## Instructions
 
 Faites le socle d'abord. L'approfondissement est pour qui a fini ; ses étapes suivent celles du
 socle.
 
-Vous continuez `NOTES.md`, sous un titre `## TP 04`. Même règle qu'à la séance 1 : **prédiction
-écrite avant d'exécuter**, sortie **copiée telle quelle**. Ce TP contient des pièges : c'est en
-exécutant que vous les verrez. Committez à la fin du socle, puis à la fin de l'approfondissement.
+Vous ouvrez dans `NOTES.md` une section `## TP 09`. **Prédiction écrite avant d'exécuter**, sortie
+**copiée telle quelle**. Ce TP contient des pièges : c'est en exécutant que vous les verrez.
+Committez à la fin du socle, puis à la fin de l'approfondissement.
 
-Les deux fichiers SQL sont **donnés** : vous les copiez sans les modifier.
+Le socle demande quatre notes. Dans chacune, vous écrivez trois lignes au plus : la prédiction, ce
+que la consigne demande de noter, et l'écart en une phrase si la prédiction était fausse ; ce
+que vous collez ne compte pas. Un tableau compte pour une note. Des puces suffisent : la
+rédaction n'est pas jugée.
+
+Partez d'une base neuve, puis lancez l'application sur 8081 :
+
+```bash
+docker compose down -v
+./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
+```
 
 ### Socle
 
-**La base, par Docker Compose et Flyway**
+**Le service**
 
-1. Sur start.spring.io, reprenez les réglages du TP 01 et ajoutez *Spring Data JPA*, *Flyway
-   Migration*, *MariaDB Driver* et *Docker Compose Support*. Cliquez sur *Explore* et recopiez dans
-   votre `pom.xml` les dépendances qui vous manquent. Notez dans `NOTES.md` combien il y en a, leur
-   `scope`, et pour chacune la case cochée qui l'a fait venir.
-2. *Explore* montre aussi un `compose.yaml`. Ne le reprenez pas : il tire l'image `latest` et des
-   noms génériques. Écrivez à la racine du projet celui du cours :
+1. Dans `org.sebsy.bestioles.service`, écrivez :
+    - le record `AnimalDto(Integer id, String name, Sex sex, String color, String espece)` et son
+      `of(Animal)`, qui prend le nom commun de l'espèce ;
+    - le record `EspeceDto(Integer id, String commonName, String latinName)` et son `of(Species)` ;
+    - le record `AnimalForm(name, sex, color, especeId)` du cours, avec ses contraintes : il n'a
+      pas d'`id` ;
+    - l'exception `AnimalNotFoundException(Integer id)`, de message « Aucun animal d'identifiant
+      *id* », annotée pour l'instant `@ResponseStatus(HttpStatus.NOT_FOUND)` ;
+    - `AnimalService`, en lecture seule par défaut : `lister(Pageable)`, `trouver(id)`,
+      `List<EspeceDto> especes()` (triée par nom commun), `creer(form)`, `modifier(id, form)`,
+      `supprimer(id)`. Les trois dernières écrivent.
+2. `modifier` ne fait **pas** de `save` : il charge l'animal, lui applique le formulaire par une
+   méthode `modifier(name, sex, color, species)` que vous ajoutez à l'entité, et l'espèce est
+   obtenue par `getReferenceById`.
 
-   ```yaml
-   services:
-     mariadb:
-       image: 'mariadb:12.3'
-       environment:
-         - 'MARIADB_DATABASE=bestioles'
-         - 'MARIADB_USER=bestioles'
-         - 'MARIADB_PASSWORD=bestioles'
-         - 'MARIADB_ROOT_PASSWORD=root'
-       ports:
-         - '3306'
-   ```
+**Le contrôleur, et le sort de Data REST**
 
-3. Complétez `application.yaml` avec les trois réglages du cours : Hibernate vérifie le schéma sans
-   jamais le modifier, la session JPA ne reste pas ouverte pendant le rendu, et le SQL émis
-   s'affiche dans la console. N'écrivez ni URL, ni utilisateur, ni mot de passe.
-4. Copiez `V1__schema.sql` et `V2__donnees.sql` dans `src/main/resources/db/migration/`. Lisez
-   `V1`. Notez dans `NOTES.md` les colonnes qui acceptent `NULL`, et les deux tables qui
-   n'auront pas d'entité.
-5. **Prédiction** : vous n'avez encore écrit aucune entité, et `validate` est actif. L'application
-   démarre-t-elle ? Écrivez votre réponse, puis lancez :
+3. Dans `org.sebsy.bestioles.web`, écrivez `AnimalController` sous `/api/animaux` : `GET` la
+   liste (tous les animaux, triés par nom), `GET /{id}`, `POST`, `PUT /{id}`, `DELETE /{id}`. Le
+   `POST` répond `201` avec l'en-tête `Location` de l'animal créé ; le `DELETE` répond `204` sans
+   corps. Le `POST` et le `PUT` valident le formulaire reçu (`@Valid`). Ajoutez
+   `EspeceController` : `GET /api/especes` rend `especes()`. Aucune entité dans les signatures.
+4. Spring Data REST exporte toujours `/api/animaux`. **Prédiction**, avant de lancer : l'application
+   démarre-t-elle ? Qui répond, et quoi, à chacune de ces requêtes ?
 
    ```bash
-   ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081
+   curl localhost:8081/api/animaux/1
+   curl "localhost:8081/api/animaux?page=0&size=2"
+   curl localhost:8081/api/animaux/search
+   curl localhost:8081/api
+   curl -i -X PATCH localhost:8081/api/persons/3 -H 'Content-Type: application/json' -d '{"login":"pirate"}'
    ```
 
-   Collez les lignes de `DockerCli`, toutes les lignes Flyway, et la ligne `Started`.
-
-**Des entités qui épousent les tables**
-
-6. Dans `org.sebsy.bestioles.model`, écrivez les entités du schéma, **une à la fois**, en démarrant
-   l'application après chacune : `Species`, puis `Animal` (avec une énumération `Sex`), puis
-   `Person`, puis `Role`. Les règles du module :
-   - identifiants `Integer`, générés par la base ;
-   - un constructeur sans argument `protected`, et ce dont vous avez besoin en plus ;
-   - `@Column` seulement quand le nom de la colonne ou une contrainte diffère de ce que les noms
-     par défaut donneraient ;
-   - les associations `ManyToOne` en chargement paresseux ;
-   - aucune entité pour les tables de jointure, et pas encore de rôles sur `Person` (séance 4) ;
-   - un `toString()` qui affiche l'identifiant et le nom, sans association ni mot de passe.
-
-   Chaque fois que `validate` refuse de démarrer, collez dans `NOTES.md` la ligne
-   `Schema validation: …`, puis corrigez **l'entité**, jamais le SQL.
-7. Une fois les quatre entités acceptées, lancez `./mvnw verify`. Collez la ligne `Tests run:` du
-   bilan et le verdict. Si le build échoue, trouvez pourquoi et corrigez sans supprimer de test ;
-   notez la cause en une phrase.
+   Lancez, collez le statut et le début de chaque réponse. Notez laquelle de ces requêtes a
+   modifié une donnée, et qui lui a répondu.
+5. Relancez avec `--spring.data.rest.detection-strategy=annotated` en plus du port. Collez ce que
+   répondent `/api`, `/api/persons/2` et `/api/profile`. Notez lequel de vos repositories reste
+   exporté.
+6. Retirez Spring Data REST du projet : ses deux dépendances, puis tout ce qui ne compile plus
+   (un `./mvnw clean compile` le liste). La règle « un animal a un nom » (votre `AnimalEvents`, si
+   vous l'avez écrit au TP 08) ne doit pas disparaître : notez la classe et l'annotation qui la
+   portent désormais. Relancez, et collez ce que répondent `/api` et `/api/profile` : comparez à
+   l'étape 5.
 
 <details>
-<summary>Si le build échoue</summary>
+<summary>Ce qui ne compile plus</summary>
 
-Lisez la première ligne `Caused by:` de la trace. Puis cherchez ce qui diffère entre un lancement
-de l'application par `spring-boot:run` et un lancement des tests par `verify`.
+Les annotations `@RepositoryRestResource` et `@RestResource` posées sur les repositories au TP 08,
+et tout le package `rest`. Les méthodes des repositories, elles, restent : elles servent encore en
+Java. Pensez aussi au bloc `spring.data.rest` de `application.yaml`.
 
 </details>
 
-**Faire refuser `validate`**
+**Les codes**
 
-8. **Prédiction** : dans `Animal`, mappez le champ `color` sur une colonne `couleur`. Écrivez ce
-   qui va se passer au démarrage, démarrez, collez la ligne `Schema validation: …`. Remettez
-   ensuite `color`.
+7. Le `PATCH` de l'étape 4 a changé Karim : arrêtez l'application, repartez d'une base neuve
+   (`docker compose down -v`) et relancez. **Prédiction** : copiez ce tableau dans `NOTES.md` et
+   remplissez la colonne « prévu », puis exécutez les requêtes et remplissez « obtenu ».
+
+   ```markdown
+   | Requête                        | Prévu | Obtenu | Après correction |
+   | ------------------------------ | ----- | ------ | ---------------- |
+   | GET /api/animaux/1             |       |        |                  |
+   | POST /api/animaux (Filou)      |       |        |                  |
+   | DELETE /api/animaux/<Filou>    |       |        |                  |
+   | GET /api/animaux/99            |       |        |                  |
+   | DELETE /api/animaux/99         |       |        |                  |
+   | DELETE /api/animaux/1          |       |        |                  |
+   ```
+
+   ```bash
+   curl -i localhost:8081/api/animaux/1
+   curl -i -X POST localhost:8081/api/animaux -H 'Content-Type: application/json' \
+     -d '{"name":"Filou","sex":"M","color":"Gris","especeId":2}'
+   curl -i -X DELETE localhost:8081/api/animaux/<id de Filou>
+   curl -i localhost:8081/api/animaux/99
+   curl -i -X DELETE localhost:8081/api/animaux/99
+   curl -i -X DELETE localhost:8081/api/animaux/1
+   ```
+
+   Pour le `POST`, collez aussi l'en-tête `Location` et le corps. Toute réponse qui contredit le
+   tableau du cours se corrige : rejouez-la et remplissez « après correction ». Sauf une, qui
+   attend le TP 10 : pour elle, collez la ligne du journal qui en donne la cause.
 
 ### Approfondissement
 
-**Où est la base ?**
+**Le PUT naïf, rejoué**
 
-9. La ligne `FlywayExecutor` donne l'adresse de la base. Relevez le port, puis comparez-le avec ce
-   que répond `docker compose port mariadb 3306` pendant que l'application tourne. Arrêtez
-   l'application, relancez-la, et relevez le port une seconde fois. Notez ce que vous en concluez
-   sur le fait d'écrire ce port dans `application.yaml`.
-10. Pendant que l'application tourne, interrogez la table de Flyway :
+8. Écrivez `NaifController` sous `/api/naif/personnes`, exactement comme les deux questions du
+   cours : `GET /{id}` rend l'entité `Person` trouvée par le repository, `PUT /{id}` fait
+   `persons.save(person)` sur le corps reçu.
+9. **Prédiction**, puis collez le statut et le champ `message` de :
 
-    ```bash
-    docker compose exec mariadb mariadb -ubestioles -pbestioles bestioles \
-      -e "select version, description, checksum, installed_on, success from flyway_schema_history"
-    ```
-
-    Collez le résultat. Comparez `installed_on` avec l'heure de votre machine au moment du premier
-    démarrage, et expliquez l'écart s'il y en a un.
-
-**Ce que `validate` compare, et ce que `update` fait**
-
-11. Le cours a dit ce que fait `update` d'une colonne renommée dans l'entité. Vérifiez-le : remettez
-    la même erreur de nom, mais lancez cette fois avec
-    `-Dspring-boot.run.arguments="--server.port=8081 --spring.jpa.hibernate.ddl-auto=update"`.
-    Démarrez, puis collez le SQL de modification qu'a émis Hibernate et le résultat de :
+   ```bash
+   curl -i localhost:8081/api/naif/personnes/2
+   ```
+10. **Prédiction** : quelles colonnes l'`UPDATE` va-t-il écrire ? Puis collez le statut, le
+    `message` et la ligne `update person …` du journal pour :
 
     ```bash
-    docker compose exec mariadb mariadb -ubestioles -pbestioles bestioles \
-      -e "show columns from animal; select id, name, color, couleur from animal limit 3"
+    curl -i -X PUT localhost:8081/api/naif/personnes/2 -H 'Content-Type: application/json' \
+      -d '{"id":2,"firstname":"Lea","lastname":"Martin","age":24}'
     ```
 
-    Expliquez en deux phrases ce que ce mode aurait fait en production, en vous appuyant sur ces
-    lignes : ce que l'application lit désormais, et ce que la base garde.
-12. Provoquez un second refus de `validate`, d'une autre nature que le nom de colonne, sur
-    l'entité de votre choix. Collez la ligne obtenue et dites ce que `validate` a comparé.
-13. Remettez les entités dans leur état correct. La base garde la colonne ajoutée à l'étape 11 :
-    supprimez-la en repartant d'une base vide, puis vérifiez que Flyway rejoue les deux
-    migrations.
+    Rejouez en ajoutant `"login":"lmartin"` au corps, et collez le nouveau `message`. Écrivez ce
+    que `save` aurait fait du compte de Léa, de son état `active` et de ses adoptions si la base
+    n'avait rien refusé. Appuyez-vous sur les requêtes SQL que Hibernate exécute **avant**
+    l'`update`.
+11. Corrigez : `PersonDto` (identité et noms des animaux, ni `login` ni `mdp` ni `active`),
+    `PersonForm` (prénom, nom, âge), `PersonService.modifier` sur le modèle d'`AnimalService`,
+    `PersonController` sous `/api/personnes` avec `GET /{id}` et `PUT /{id}`, au pluriel français
+    comme `/api/animaux` : l'URL est désormais choisie par le contrôleur, plus dérivée de l'entité.
+    Rejouez le `PUT` du cours sur `/api/personnes/2` avec `"age":25`, collez la réponse et la ligne
+    `update person …` du journal, puis prouvez par la base que le login, le mot de passe et les
+    adoptions de Léa sont intacts :
 
     ```bash
-    docker compose down -v
+    docker compose exec -T mariadb mariadb -ubestioles -pbestioles bestioles \
+      -e "select id, login, mdp, active, age from person where id = 2; select * from person_animals where person_id = 2"
     ```
 
-    Relancez l'application, puis `./mvnw verify`, et committez.
-
-L'approfondissement est fini quand `NOTES.md` contient au moins deux lignes `Schema validation: …`
-différentes, copiées de votre terminal, et que Flyway a rejoué les deux migrations sur une base
-vide.
+    Comparez la ligne `update` à celle de l'étape 10 : notez ce qui diffère, la requête ou ses
+    valeurs.
+12. Supprimez `NaifController`. Lancez `./mvnw verify`, arrêtez l'application et committez.
 
 ## Livrables
 
-Le dépôt Git du projet `bestioles/`, qui contient en plus du TP 03 :
+Le dépôt Git du projet `bestioles/`, qui contient en plus du TP 08 :
 
-- `compose.yaml`, et les dépendances de l'étape 1 dans `pom.xml` ;
-- `src/main/resources/db/migration/V1__schema.sql` et `V2__donnees.sql`, identiques aux fichiers
-  fournis ;
-- `model/Species.java`, `Animal.java`, `Sex.java`, `Person.java`, `Role.java` ;
-- `application.yaml` complété ;
-- `NOTES.md`, section `## TP 04` :
-  - socle : les dépendances et leur `scope` (étape 1), les colonnes nullables et les tables sans
-    entité (étape 4), la prédiction et les lignes du premier démarrage (étape 5), chaque refus
-    rencontré en écrivant les entités (étape 6), la cause de l'échec de `verify` s'il y en a eu un
-    (étape 7), la prédiction et la sortie de l'étape 8 ;
-  - approfondissement : les deux ports et votre conclusion (étape 9), le contenu de
-    `flyway_schema_history` et l'explication de `installed_on` (étape 10), les sorties et
-    l'explication de l'étape 11, la sortie de l'étape 12 et ce que `validate` a comparé.
+- socle : Spring Data REST retiré (dépendances, annotations, package `rest`, réglages) ;
+  `service/AnimalDto`, `EspeceDto`, `AnimalForm`, `AnimalService`, `AnimalNotFoundException` ;
+  `Animal.modifier(…)` ; `web/AnimalController.java`, `web/EspeceController.java` ; dans `NOTES.md`, section `## TP 09`, la
+  prédiction et les cinq réponses de l'étape 4 avec la requête qui a écrit ; les trois réponses de
+  l'étape 5 et le repository exporté ; la place de la règle et les deux réponses de l'étape 6 ; le
+  tableau de l'étape 7 et la ligne du journal ;
+- approfondissement : `service/PersonDto`, `PersonForm`, `PersonService`,
+  `PersonNotFoundException` ; `Person.modifier(…)` ; `web/PersonController.java`, plus de
+  `NaifController` ; dans `NOTES.md`, les réponses et l'analyse des étapes 9 et 10, la réponse, les
+  lignes SQL et la comparaison de l'étape 11.
 
-**Terminé quand :** l'application démarre avec `ddl-auto: validate` et les quatre entités, et un
-second démarrage affiche ``Schema `bestioles` is up to date. No migration necessary.`` ;
-`./mvnw verify` se termine sur `BUILD SUCCESS` ; `NOTES.md` contient la ligne
-`Schema validation: …` de l'étape 8, copiée de votre terminal.
+**Terminé quand :** `/api/animaux/1` rend un `AnimalDto` en `200` ; un `POST` valide rend `201`
+avec `Location` ; un `DELETE` d'un animal sans propriétaire rend `204` ; `GET` et `DELETE` sur
+l'animal 99 rendent `404` ; `/api/especes` rend les trois espèces ; `/api` et `/api/profile`
+rendent `404` ; aucun contrôleur ne prend ni
+ne rend une entité ; `./mvnw verify` se termine sur `BUILD SUCCESS`.
 
 ## Pour aller plus loin
 
-- **Prédiction** : remplacez `@ManyToMany` par `@OneToMany` sur `Person.animals`, sans rien
-  changer d'autre. `validate` refuse-t-il ? Vérifiez. Puis cherchez dans `V2__donnees.sql` la
-  donnée que ce mapping décrirait mal, et expliquez pourquoi `validate` ne l'a pas vu. Remettez
-  `@ManyToMany`.
+- Annotez `Person` avec `@DynamicUpdate` (Hibernate), rejouez le `PUT` de l'étape 11 et comparez
+  la ligne `update`. Dites ce que vous y gagnez et ce que vous y perdez.

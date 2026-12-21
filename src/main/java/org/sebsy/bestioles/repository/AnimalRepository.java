@@ -5,23 +5,18 @@ import java.util.List;
 import org.sebsy.bestioles.model.Animal;
 import org.sebsy.bestioles.model.Sex;
 import org.sebsy.bestioles.model.Species;
-import org.sebsy.bestioles.rest.AnimalResume;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.rest.core.annotation.RepositoryRestResource;
-import org.springframework.data.rest.core.annotation.RestResource;
 
-@RepositoryRestResource(path = "animaux", collectionResourceRel = "animaux", itemResourceRel = "animal", excerptProjection = AnimalResume.class)
 public interface AnimalRepository extends JpaRepository<Animal, Integer> {
 
     List<Animal> findBySpecies(Species species);
 
     List<Animal> findBySpeciesCommonName(String commonName);
 
-    @RestResource(path = "findBySpeciesCommonNameParTranche", rel = "findBySpeciesCommonNameParTranche")
     Slice<Animal> findBySpeciesCommonName(String commonName, Pageable pageable);
 
     List<Animal> findByColorIn(List<String> colors);
@@ -31,7 +26,6 @@ public interface AnimalRepository extends JpaRepository<Animal, Integer> {
     @EntityGraph(attributePaths = "species")
     List<Animal> findBySex(Sex sex);
 
-    @RestResource(exported = false)
     @Query("select new org.sebsy.bestioles.repository.ParEspece(a.species.commonName, count(a)) from Animal a group by a.species.commonName order by count(a) desc, a.species.commonName")
     List<ParEspece> compterParEspece();
 

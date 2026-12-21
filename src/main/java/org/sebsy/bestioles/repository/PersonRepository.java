@@ -8,16 +8,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.rest.core.annotation.RestResource;
 
 public interface PersonRepository extends JpaRepository<Person, Integer> {
 
     List<Person> findByLastnameOrFirstname(String lastname, String firstname);
 
-    @RestResource(path = "majeurs", rel = "majeurs")
     List<Person> findByAgeGreaterThanEqual(int age);
 
-    @RestResource(exported = false)
     List<NomComplet> findByActiveTrue();
 
     Page<Person> findByAgeLessThan(int age, Pageable pageable);

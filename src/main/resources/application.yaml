@@ -6,12 +6,6 @@ spring:
       ddl-auto: validate
     open-in-view: false
     show-sql: true
-  data:
-    rest:
-      base-path: /api
-      default-page-size: 5
-      max-page-size: 50
-      return-body-on-create: true
 
 bestioles:
   refuge:
